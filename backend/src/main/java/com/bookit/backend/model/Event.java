@@ -1,0 +1,132 @@
+package com.bookit.backend.model;
+
+    import jakarta.persistence.Column;
+    import jakarta.persistence.Entity;
+    import jakarta.persistence.GeneratedValue;
+    import jakarta.persistence.GenerationType;
+    import jakarta.persistence.Id;
+    import jakarta.persistence.PrePersist;
+    import jakarta.persistence.Table;
+    import java.math.BigDecimal;
+    import java.time.LocalDateTime;
+
+    @Entity
+    @Table(name = "events")
+    public class Event {
+
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        private Long id;
+
+        @Column(nullable = false)
+        private String title;
+
+        @Column(length = 1000)
+        private String description;
+
+        @Column(nullable = false)
+        private String venue;
+
+        @Column(nullable = false)
+        private LocalDateTime eventDate;
+
+        @Column(nullable = false)
+        private Integer totalSeats;
+
+        @Column(nullable = false)
+        private Integer availableSeats;
+
+        @Column(nullable = false, precision = 10, scale = 2)
+        private BigDecimal price;
+
+        @Column(nullable = false, updatable = false)
+        private LocalDateTime createdAt;
+
+        protected Event() {
+        }
+
+        public Event(
+                String title,
+                String description,
+                String venue,
+                LocalDateTime eventDate,
+                Integer totalSeats,
+                BigDecimal price) {
+            this.title = title;
+            this.description = description;
+            this.venue = venue;
+            this.eventDate = eventDate;
+            this.totalSeats = totalSeats;
+            this.availableSeats = totalSeats;
+            this.price = price;
+        }
+
+        @PrePersist
+        protected void onCreate() {
+            this.createdAt = LocalDateTime.now();
+        }
+
+        public Long getId() {
+            return id;
+        }
+
+        public String getTitle() {
+            return title;
+        }
+
+        public void setTitle(String title) {
+            this.title = title;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public void setDescription(String description) {
+            this.description = description;
+        }
+
+        public String getVenue() {
+            return venue;
+        }
+
+        public void setVenue(String venue) {
+            this.venue = venue;
+        }
+
+        public LocalDateTime getEventDate() {
+            return eventDate;
+        }
+
+        public void setEventDate(LocalDateTime eventDate) {
+            this.eventDate = eventDate;
+        }
+
+        public Integer getTotalSeats() {
+            return totalSeats;
+        }
+
+        public void setTotalSeats(Integer totalSeats) {
+            this.totalSeats = totalSeats;
+        }
+
+        public Integer getAvailableSeats() {
+            return availableSeats;
+        }
+
+        public void setAvailableSeats(Integer availableSeats) {
+            this.availableSeats = availableSeats;
+        }
+
+        public BigDecimal getPrice() {
+            return price;
+        }
+
+        public void setPrice(BigDecimal price) {
+            this.price = price;
+        }
+
+        public LocalDateTime getCreatedAt() {
+            return createdAt;
+        }
+    }
