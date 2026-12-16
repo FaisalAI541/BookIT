@@ -7,12 +7,11 @@ A real-time event ticketing and seat-booking platform built step by step with **
 ## Tech Stack
 
 ### Currently Implemented
-- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Data JPA, Jakarta Validation
+- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Jakarta Validation
 - **Database & Cache:** PostgreSQL 16, Redis 7
 - **Infrastructure:** Docker & Docker Compose
 
 ### Planned
-- **Authentication:** Spring Security + JWT
 - **Caching & Concurrency:** Redis event caching and temporary seat-hold locks
 - **Event Streaming:** Apache Kafka producer & consumer for async booking confirmations
 - **Frontend:** Next.js, React, TypeScript
@@ -30,17 +29,32 @@ BookIt/
     ├── mvnw
     └── src/main/java/com/bookit/backend/
         ├── BookitBackendApplication.java
+        ├── config/
+        │   └── SecurityConfig.java
         ├── controller/
+        │   ├── AuthController.java
         │   ├── HealthController.java
         │   └── EventController.java
         ├── dto/
+        │   ├── AuthResponse.java
         │   ├── CreateEventRequest.java
-        │   └── EventResponse.java
+        │   ├── EventResponse.java
+        │   ├── LoginRequest.java
+        │   ├── RegisterRequest.java
+        │   └── UserResponse.java
         ├── model/
-        │   └── Event.java
+        │   ├── Event.java
+        │   ├── Role.java
+        │   └── User.java
         ├── repository/
-        │   └── EventRepository.java
+        │   ├── EventRepository.java
+        │   └── UserRepository.java
+        ├── security/
+        │   ├── CustomUserDetailsService.java
+        │   ├── JwtAuthenticationFilter.java
+        │   └── JwtService.java
         └── service/
+            ├── AuthService.java
             └── EventService.java
 ```
 
@@ -78,10 +92,28 @@ The API starts on `http://localhost:8080`.
 ## API Endpoints
 
 ### Health Check
-- `GET /api/health` → returns `{"status":"UP","service":"bookit-backend"}`
+- `GET /api/health` → returns `{"status":"UP","service":"bookit-backend"}` (public)
+
+### Authentication
+- `POST /api/auth/register` — Register a new user (`USER` role) and receive a JWT (public)
+  ```json
+  {
+    "name": "Alice Doe",
+    "email": "alice@example.com",
+    "password": "Password123!"
+  }
+  ```
+- `POST /api/auth/login` — Authenticate and receive a JWT (public)
+  ```json
+  {
+    "email": "alice@example.com",
+    "password": "Password123!"
+  }
+  ```
+- `GET /api/auth/me` — Get current authenticated user profile (requires `Authorization: Bearer <token>`)
 
 ### Events
-- `POST /api/events` — Create a new event
+- `POST /api/events` — Create a new event (requires `ADMIN` role)
   ```json
   {
     "title": "Spring Boot Live",
@@ -92,9 +124,11 @@ The API starts on `http://localhost:8080`.
     "price": 499.00
   }
   ```
-- `GET /api/events` — List all events
-- `GET /api/events/{id}` — Get an event by ID
-- `DELETE /api/events/{id}` — Delete an event by ID
+- `GET /api/events` — List all events (public)
+- `GET /api/events/{id}` — Get an event by ID (public)
+- `DELETE /api/events/{id}` — Delete an event by ID (requires `ADMIN` role)
+
+> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development.
 
 ---
 
@@ -102,7 +136,7 @@ The API starts on `http://localhost:8080`.
 - [x] Docker Compose setup (PostgreSQL + Redis)
 - [x] Spring Boot 4.2.0 backend & `/api/health`
 - [x] `Event` entity, repository, DTOs, service, and CRUD controller
-- [ ] User authentication (Spring Security + JWT)
+- [x] User authentication (Spring Security + JWT)
 - [ ] Booking flow & PostgreSQL transaction safety
 - [ ] Redis caching & temporary seat locks
 - [ ] Kafka booking event producer & consumer
