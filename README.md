@@ -23,6 +23,8 @@ A real-time event ticketing and seat-booking platform built step by step with **
 ```text
 BookIt/
 ├── docker-compose.yml       # Local PostgreSQL & Redis containers
+├── docs/
+│   └── AUTH_README.md       # Detailed Spring Security + JWT walkthrough
 ├── .gitignore
 └── backend/                 # Spring Boot REST API
     ├── pom.xml
@@ -33,20 +35,26 @@ BookIt/
         │   └── SecurityConfig.java
         ├── controller/
         │   ├── AuthController.java
+        │   ├── BookingController.java
         │   ├── HealthController.java
         │   └── EventController.java
         ├── dto/
         │   ├── AuthResponse.java
+        │   ├── BookingResponse.java
+        │   ├── CreateBookingRequest.java
         │   ├── CreateEventRequest.java
         │   ├── EventResponse.java
         │   ├── LoginRequest.java
         │   ├── RegisterRequest.java
         │   └── UserResponse.java
         ├── model/
+        │   ├── Booking.java
+        │   ├── BookingStatus.java
         │   ├── Event.java
         │   ├── Role.java
         │   └── User.java
         ├── repository/
+        │   ├── BookingRepository.java
         │   ├── EventRepository.java
         │   └── UserRepository.java
         ├── security/
@@ -55,6 +63,7 @@ BookIt/
         │   └── JwtService.java
         └── service/
             ├── AuthService.java
+            ├── BookingService.java
             └── EventService.java
 ```
 
@@ -95,6 +104,8 @@ The API starts on `http://localhost:8080`.
 - `GET /api/health` → returns `{"status":"UP","service":"bookit-backend"}` (public)
 
 ### Authentication
+> See [docs/AUTH_README.md](docs/AUTH_README.md) for a detailed explanation of the Spring Security + JWT architecture, token lifecycle, and code walkthrough.
+
 - `POST /api/auth/register` — Register a new user (`USER` role) and receive a JWT (public)
   ```json
   {
@@ -130,6 +141,18 @@ The API starts on `http://localhost:8080`.
 
 > **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development.
 
+### Bookings (Authenticated)
+- `POST /api/bookings` — Book seats for an event using a pessimistic row lock (`409 Conflict` if insufficient seats or past event)
+  ```json
+  {
+    "eventId": 1,
+    "seats": 2
+  }
+  ```
+- `GET /api/bookings/me` — List bookings for the current authenticated user
+- `GET /api/bookings/{id}` — Get a booking by ID (booking owner or `ADMIN`)
+- `POST /api/bookings/{id}/cancel` — Cancel a booking and restore `availableSeats` idempotently (booking owner or `ADMIN`)
+
 ---
 
 ## Roadmap
@@ -137,7 +160,7 @@ The API starts on `http://localhost:8080`.
 - [x] Spring Boot 4.2.0 backend & `/api/health`
 - [x] `Event` entity, repository, DTOs, service, and CRUD controller
 - [x] User authentication (Spring Security + JWT)
-- [ ] Booking flow & PostgreSQL transaction safety
+- [x] Booking flow & PostgreSQL transaction safety
 - [ ] Redis caching & temporary seat locks
 - [ ] Kafka booking event producer & consumer
 - [ ] Next.js + React + TypeScript frontend
