@@ -1,11 +1,13 @@
 package com.bookit.backend.service;
 
-import com.bookit.backend.cache.CacheInvalidation;
 import com.bookit.backend.cache.EventCache;
 import com.bookit.backend.dto.BookingResponse;
 import com.bookit.backend.dto.CreateBookingRequest;
 import com.bookit.backend.hold.SeatHoldRecord;
 import com.bookit.backend.hold.SeatHoldStore;
+import com.bookit.backend.messaging.BookingEventMessage;
+import com.bookit.backend.messaging.BookingEventPublisher;
+import com.bookit.backend.messaging.BookingEventType;
 import com.bookit.backend.model.Booking;
 import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.Event;
@@ -15,6 +17,7 @@ import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.repository.UserRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -32,18 +35,24 @@ public class BookingService {
     private final UserRepository userRepository;
     private final SeatHoldStore seatHoldStore;
     private final EventCache eventCache;
+    private final BookingEventPublisher bookingEventPublisher;
+    private final Clock clock;
 
     public BookingService(
             BookingRepository bookingRepository,
             EventRepository eventRepository,
             UserRepository userRepository,
             SeatHoldStore seatHoldStore,
-            EventCache eventCache) {
+            EventCache eventCache,
+            BookingEventPublisher bookingEventPublisher,
+            Clock clock) {
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
         this.seatHoldStore = seatHoldStore;
         this.eventCache = eventCache;
+        this.bookingEventPublisher = bookingEventPublisher;
+        this.clock = clock;
     }
 
     @Transactional
@@ -96,6 +105,8 @@ public class BookingService {
 
         Booking booking = new Booking(user, event, request.seats(), totalPrice);
         Booking saved = bookingRepository.saveAndFlush(booking);
+        BookingEventMessage createdEvent = BookingEventMessage.from(
+                saved, BookingEventType.BOOKING_CREATED, clock.instant());
 
         if (validatedHold != null) {
             boolean consumed = seatHoldStore.releaseHold(validatedHold.holdId(), event.getId());
@@ -103,9 +114,9 @@ public class BookingService {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT, "Seat hold has already been used or expired");
             }
-            registerHoldRollbackAndCacheEviction(validatedHold, event.getId());
+            registerHoldRollbackAndPostCommit(validatedHold, event.getId(), createdEvent);
         } else {
-            CacheInvalidation.evictEventAfterCommit(eventCache, event.getId());
+            registerPostCommit(event.getId(), createdEvent);
         }
 
         return BookingResponse.from(saved);
@@ -153,18 +164,39 @@ public class BookingService {
 
         event.setAvailableSeats(
                 Math.min(event.getTotalSeats(), event.getAvailableSeats() + lockedBooking.getSeats()));
-        lockedBooking.cancel(LocalDateTime.now());
-        CacheInvalidation.evictEventAfterCommit(eventCache, event.getId());
+        lockedBooking.cancel(LocalDateTime.now(clock));
+        BookingEventMessage cancelledEvent = BookingEventMessage.from(
+                lockedBooking, BookingEventType.BOOKING_CANCELLED, clock.instant());
+        registerPostCommit(event.getId(), cancelledEvent);
         return BookingResponse.from(lockedBooking);
     }
 
-    private void registerHoldRollbackAndCacheEviction(SeatHoldRecord hold, Long eventId) {
+    private void registerPostCommit(Long eventId, BookingEventMessage eventMessage) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    eventCache.evictEvent(eventId);
+                    bookingEventPublisher.publish(eventMessage);
+                }
+            });
+        } else {
+            eventCache.evictEvent(eventId);
+            bookingEventPublisher.publish(eventMessage);
+        }
+    }
+
+    private void registerHoldRollbackAndPostCommit(
+            SeatHoldRecord hold,
+            Long eventId,
+            BookingEventMessage eventMessage) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
                     if (status == TransactionSynchronization.STATUS_COMMITTED) {
                         eventCache.evictEvent(eventId);
+                        bookingEventPublisher.publish(eventMessage);
                     } else {
                         seatHoldStore.restoreHold(hold);
                     }
@@ -172,6 +204,7 @@ public class BookingService {
             });
         } else {
             eventCache.evictEvent(eventId);
+            bookingEventPublisher.publish(eventMessage);
         }
     }
 

@@ -14,6 +14,9 @@ import com.bookit.backend.dto.CreateBookingRequest;
 import com.bookit.backend.dto.CreateSeatHoldRequest;
 import com.bookit.backend.dto.SeatHoldResponse;
 import com.bookit.backend.hold.InMemorySeatHoldStore;
+import com.bookit.backend.messaging.BookingEventMessage;
+import com.bookit.backend.messaging.BookingEventType;
+import com.bookit.backend.messaging.InMemoryBookingEventPublisher;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.model.Role;
 import com.bookit.backend.model.User;
@@ -64,6 +67,9 @@ class SeatHoldAndCacheIntegrationTest {
 
     @Autowired
     private InMemorySeatHoldStore seatHoldStore;
+
+    @Autowired
+    private InMemoryBookingEventPublisher bookingEventPublisher;
 
     @Autowired
     private BookingRepository bookingRepository;
@@ -124,6 +130,7 @@ class SeatHoldAndCacheIntegrationTest {
         userRepository.deleteAll();
         eventCache.evictAll();
         seatHoldStore.clear();
+        bookingEventPublisher.clear();
     }
 
     @Test
@@ -264,7 +271,7 @@ class SeatHoldAndCacheIntegrationTest {
                 .andExpect(jsonPath("$.availableSeats", is(6)));
         assertThat(eventCache.getEvent(event.getId())).isPresent();
 
-        // Cancel booking -> cache is evicted and returns 10 seats
+        // Cancel booking -> cache is evicted, returns 10 seats, and publishes BOOKING_CANCELLED once
         mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
                 .andExpect(status().isOk());
@@ -273,6 +280,19 @@ class SeatHoldAndCacheIntegrationTest {
         mockMvc.perform(get("/api/events/" + event.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableSeats", is(10)));
+
+        // Repeated idempotent cancel does not emit a duplicate cancellation event
+        mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isOk());
+
+        List<BookingEventMessage> events = bookingEventPublisher.getPublishedEvents();
+        assertThat(events).hasSize(2);
+        assertThat(events.get(0).eventType()).isEqualTo(BookingEventType.BOOKING_CREATED);
+        assertThat(events.get(0).bookingId()).isEqualTo(bookingId);
+        assertThat(events.get(0).userEmail()).isEqualTo("alice@example.com");
+        assertThat(events.get(1).eventType()).isEqualTo(BookingEventType.BOOKING_CANCELLED);
+        assertThat(events.get(1).bookingId()).isEqualTo(bookingId);
     }
 
     @Test

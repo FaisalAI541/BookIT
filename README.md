@@ -7,12 +7,11 @@ A real-time event ticketing and seat-booking platform built step by step with **
 ## Tech Stack
 
 ### Currently Implemented
-- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Spring Data Redis, Jakarta Validation
-- **Database & Cache:** PostgreSQL 16, Redis 7 (event caching & atomic temporary seat holds)
+- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Spring Data Redis, Spring Kafka, Jakarta Validation
+- **Database, Cache & Streaming:** PostgreSQL 16, Redis 7 (event caching & atomic temporary seat holds), Apache Kafka 3.9 (KRaft mode, async booking event producer & consumer)
 - **Infrastructure:** Docker & Docker Compose
 
 ### Planned
-- **Event Streaming:** Apache Kafka producer & consumer for async booking confirmations
 - **Frontend:** Next.js, React, TypeScript
 
 ---
@@ -21,7 +20,7 @@ A real-time event ticketing and seat-booking platform built step by step with **
 
 ```text
 BookIt/
-├── docker-compose.yml       # Local PostgreSQL & Redis containers
+├── docker-compose.yml       # Local PostgreSQL, Redis & Kafka containers
 ├── docs/
 │   └── AUTH_README.md       # Detailed Spring Security + JWT walkthrough
 ├── .gitignore
@@ -37,6 +36,8 @@ BookIt/
         │   └── RedisEventCache.java
         ├── config/
         │   ├── AppConfig.java
+        │   ├── KafkaProperties.java
+        │   ├── KafkaTopicConfig.java
         │   ├── RedisProperties.java
         │   └── SecurityConfig.java
         ├── controller/
@@ -61,6 +62,14 @@ BookIt/
         │   ├── RedisSeatHoldStore.java
         │   ├── SeatHoldRecord.java
         │   └── SeatHoldStore.java
+        ├── messaging/
+        │   ├── BookingEventConsumer.java
+        │   ├── BookingEventMessage.java
+        │   ├── BookingEventPublisher.java
+        │   ├── BookingEventType.java
+        │   ├── BookingNotificationService.java
+        │   ├── InMemoryBookingEventPublisher.java
+        │   └── KafkaBookingEventPublisher.java
         ├── model/
         │   ├── Booking.java
         │   ├── BookingStatus.java
@@ -93,7 +102,7 @@ BookIt/
 
 ## Getting Started
 
-### 1. Start PostgreSQL & Redis
+### 1. Start PostgreSQL, Redis & Kafka
 From the repository root:
 
 ```zsh
@@ -154,7 +163,7 @@ The API starts on `http://localhost:8080`.
 - `GET /api/events/{id}` — Get an event by ID (public)
 - `DELETE /api/events/{id}` — Delete an event by ID (requires `ADMIN` role)
 
-> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`.
+> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`. Kafka settings default to `KAFKA_BOOTSTRAP_SERVERS=localhost:9092`, `KAFKA_ENABLED=true`, `KAFKA_BOOKING_EVENTS_TOPIC=bookit.booking.events`, and `KAFKA_CONSUMER_GROUP_ID=bookit-notifications`.
 
 ### Seat Holds (Authenticated)
 - `POST /api/holds` — Temporarily hold seats in Redis using an atomic Lua script (`409 Conflict` if insufficient unheld seats or past event)
@@ -189,5 +198,5 @@ The API starts on `http://localhost:8080`.
 - [x] User authentication (Spring Security + JWT)
 - [x] Booking flow & PostgreSQL transaction safety
 - [x] Redis caching & temporary seat locks
-- [ ] Kafka booking event producer & consumer
+- [x] Kafka booking event producer & consumer
 - [ ] Next.js + React + TypeScript frontend
