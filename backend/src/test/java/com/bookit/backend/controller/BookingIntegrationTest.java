@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.bookit.backend.cache.EventCache;
 import com.bookit.backend.dto.CreateBookingRequest;
+import com.bookit.backend.hold.InMemorySeatHoldStore;
 import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.model.Role;
@@ -66,6 +68,12 @@ class BookingIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
+    private EventCache eventCache;
+
+    @Autowired
+    private InMemorySeatHoldStore seatHoldStore;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -113,6 +121,8 @@ class BookingIntegrationTest {
         bookingRepository.deleteAll();
         eventRepository.deleteAll();
         userRepository.deleteAll();
+        eventCache.evictAll();
+        seatHoldStore.clear();
     }
 
     @Test

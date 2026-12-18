@@ -1,7 +1,11 @@
 package com.bookit.backend.service;
 
+import com.bookit.backend.cache.CacheInvalidation;
+import com.bookit.backend.cache.EventCache;
 import com.bookit.backend.dto.BookingResponse;
 import com.bookit.backend.dto.CreateBookingRequest;
+import com.bookit.backend.hold.SeatHoldRecord;
+import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Booking;
 import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.Event;
@@ -16,6 +20,8 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -24,14 +30,20 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final EventRepository eventRepository;
     private final UserRepository userRepository;
+    private final SeatHoldStore seatHoldStore;
+    private final EventCache eventCache;
 
     public BookingService(
             BookingRepository bookingRepository,
             EventRepository eventRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            SeatHoldStore seatHoldStore,
+            EventCache eventCache) {
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
+        this.seatHoldStore = seatHoldStore;
+        this.eventCache = eventCache;
     }
 
     @Transactional
@@ -45,9 +57,34 @@ public class BookingService {
                     HttpStatus.CONFLICT, "Cannot book seats for a past event");
         }
 
-        if (event.getAvailableSeats() < request.seats()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Not enough available seats");
+        String holdId = request.holdId() == null ? null : request.holdId().trim();
+        SeatHoldRecord validatedHold = null;
+
+        if (holdId != null && !holdId.isEmpty()) {
+            validatedHold = seatHoldStore.getHold(holdId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.CONFLICT, "Seat hold has expired or does not exist"));
+
+            if (!validatedHold.userId().equals(currentUser.getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "You do not have permission to use this seat hold");
+            }
+            if (!validatedHold.eventId().equals(request.eventId())
+                    || !validatedHold.seats().equals(request.seats())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Seat hold does not match booking event or seat count");
+            }
+            if (event.getAvailableSeats() < request.seats()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Not enough available seats");
+            }
+        } else {
+            int activeHeldSeats = seatHoldStore.getActiveHeldSeats(event.getId());
+            int effectiveAvailable = Math.max(0, event.getAvailableSeats() - activeHeldSeats);
+            if (effectiveAvailable < request.seats()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Not enough available seats");
+            }
         }
 
         User user = userRepository.findById(currentUser.getId())
@@ -58,7 +95,19 @@ public class BookingService {
         BigDecimal totalPrice = event.getPrice().multiply(BigDecimal.valueOf(request.seats()));
 
         Booking booking = new Booking(user, event, request.seats(), totalPrice);
-        Booking saved = bookingRepository.save(booking);
+        Booking saved = bookingRepository.saveAndFlush(booking);
+
+        if (validatedHold != null) {
+            boolean consumed = seatHoldStore.releaseHold(validatedHold.holdId(), event.getId());
+            if (!consumed) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Seat hold has already been used or expired");
+            }
+            registerHoldRollbackAndCacheEviction(validatedHold, event.getId());
+        } else {
+            CacheInvalidation.evictEventAfterCommit(eventCache, event.getId());
+        }
+
         return BookingResponse.from(saved);
     }
 
@@ -105,7 +154,25 @@ public class BookingService {
         event.setAvailableSeats(
                 Math.min(event.getTotalSeats(), event.getAvailableSeats() + lockedBooking.getSeats()));
         lockedBooking.cancel(LocalDateTime.now());
+        CacheInvalidation.evictEventAfterCommit(eventCache, event.getId());
         return BookingResponse.from(lockedBooking);
+    }
+
+    private void registerHoldRollbackAndCacheEviction(SeatHoldRecord hold, Long eventId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == TransactionSynchronization.STATUS_COMMITTED) {
+                        eventCache.evictEvent(eventId);
+                    } else {
+                        seatHoldStore.restoreHold(hold);
+                    }
+                }
+            });
+        } else {
+            eventCache.evictEvent(eventId);
+        }
     }
 
     private static void assertCanAccess(Booking booking, User currentUser) {

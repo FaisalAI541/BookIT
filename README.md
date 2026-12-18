@@ -7,12 +7,11 @@ A real-time event ticketing and seat-booking platform built step by step with **
 ## Tech Stack
 
 ### Currently Implemented
-- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Jakarta Validation
-- **Database & Cache:** PostgreSQL 16, Redis 7
+- **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Spring Data Redis, Jakarta Validation
+- **Database & Cache:** PostgreSQL 16, Redis 7 (event caching & atomic temporary seat holds)
 - **Infrastructure:** Docker & Docker Compose
 
 ### Planned
-- **Caching & Concurrency:** Redis event caching and temporary seat-hold locks
 - **Event Streaming:** Apache Kafka producer & consumer for async booking confirmations
 - **Frontend:** Next.js, React, TypeScript
 
@@ -31,22 +30,37 @@ BookIt/
     ├── mvnw
     └── src/main/java/com/bookit/backend/
         ├── BookitBackendApplication.java
+        ├── cache/
+        │   ├── CacheInvalidation.java
+        │   ├── EventCache.java
+        │   ├── InMemoryEventCache.java
+        │   └── RedisEventCache.java
         ├── config/
+        │   ├── AppConfig.java
+        │   ├── RedisProperties.java
         │   └── SecurityConfig.java
         ├── controller/
         │   ├── AuthController.java
         │   ├── BookingController.java
+        │   ├── EventController.java
         │   ├── HealthController.java
-        │   └── EventController.java
+        │   └── SeatHoldController.java
         ├── dto/
         │   ├── AuthResponse.java
         │   ├── BookingResponse.java
         │   ├── CreateBookingRequest.java
         │   ├── CreateEventRequest.java
+        │   ├── CreateSeatHoldRequest.java
         │   ├── EventResponse.java
         │   ├── LoginRequest.java
         │   ├── RegisterRequest.java
+        │   ├── SeatHoldResponse.java
         │   └── UserResponse.java
+        ├── hold/
+        │   ├── InMemorySeatHoldStore.java
+        │   ├── RedisSeatHoldStore.java
+        │   ├── SeatHoldRecord.java
+        │   └── SeatHoldStore.java
         ├── model/
         │   ├── Booking.java
         │   ├── BookingStatus.java
@@ -64,7 +78,8 @@ BookIt/
         └── service/
             ├── AuthService.java
             ├── BookingService.java
-            └── EventService.java
+            ├── EventService.java
+            └── SeatHoldService.java
 ```
 
 ---
@@ -139,14 +154,26 @@ The API starts on `http://localhost:8080`.
 - `GET /api/events/{id}` — Get an event by ID (public)
 - `DELETE /api/events/{id}` — Delete an event by ID (requires `ADMIN` role)
 
-> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development.
+> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`.
 
-### Bookings (Authenticated)
-- `POST /api/bookings` — Book seats for an event using a pessimistic row lock (`409 Conflict` if insufficient seats or past event)
+### Seat Holds (Authenticated)
+- `POST /api/holds` — Temporarily hold seats in Redis using an atomic Lua script (`409 Conflict` if insufficient unheld seats or past event)
   ```json
   {
     "eventId": 1,
     "seats": 2
+  }
+  ```
+- `GET /api/holds/{holdId}` — Inspect an active seat hold (hold owner or `ADMIN`)
+- `DELETE /api/holds/{holdId}` — Release an active seat hold early (hold owner or `ADMIN`)
+
+### Bookings (Authenticated)
+- `POST /api/bookings` — Book seats for an event using a pessimistic row lock (`409 Conflict` if insufficient unheld seats, expired hold, or past event). Pass optional `holdId` to convert an active hold into a confirmed booking.
+  ```json
+  {
+    "eventId": 1,
+    "seats": 2,
+    "holdId": "optional-hold-uuid"
   }
   ```
 - `GET /api/bookings/me` — List bookings for the current authenticated user
@@ -161,6 +188,6 @@ The API starts on `http://localhost:8080`.
 - [x] `Event` entity, repository, DTOs, service, and CRUD controller
 - [x] User authentication (Spring Security + JWT)
 - [x] Booking flow & PostgreSQL transaction safety
-- [ ] Redis caching & temporary seat locks
+- [x] Redis caching & temporary seat locks
 - [ ] Kafka booking event producer & consumer
 - [ ] Next.js + React + TypeScript frontend

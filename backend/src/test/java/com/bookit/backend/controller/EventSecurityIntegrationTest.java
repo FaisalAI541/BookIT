@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.bookit.backend.cache.EventCache;
 import com.bookit.backend.dto.CreateEventRequest;
 import com.bookit.backend.model.Role;
 import com.bookit.backend.model.User;
@@ -45,6 +46,9 @@ class EventSecurityIntegrationTest {
     private EventRepository eventRepository;
 
     @Autowired
+    private EventCache eventCache;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -57,6 +61,7 @@ class EventSecurityIntegrationTest {
     void setUp() {
         eventRepository.deleteAll();
         userRepository.deleteAll();
+        eventCache.evictAll();
 
         User regularUser = userRepository.save(new User(
                 "Regular User",
