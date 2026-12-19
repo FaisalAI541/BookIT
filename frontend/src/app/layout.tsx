@@ -39,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-            BookIt — Real-time ticketing powered by Spring Boot, PostgreSQL, Redis &amp; Kafka
+            BookIt · Discover live events and book tickets
           </footer>
         </AuthProvider>
       </body>

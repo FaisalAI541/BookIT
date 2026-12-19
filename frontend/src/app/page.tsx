@@ -1,7 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useSavedShows } from "@/components/SavedShows";
 import { EventCard } from "@/components/EventCard";
 import { eventsApi } from "@/lib/api";
 import {
@@ -17,13 +20,58 @@ import type { EventCategory, EventResponse } from "@/lib/types";
 
 type CategoryFilter = "ALL" | EventCategory;
 
+function subscribeToFilters(update: () => void) {
+  window.addEventListener("bookit:filters", update);
+  window.addEventListener("popstate", update);
+  return () => {
+    window.removeEventListener("bookit:filters", update);
+    window.removeEventListener("popstate", update);
+  };
+}
+
 export default function HomePage() {
+  return (
+    <Suspense fallback={<p role="status">Loading events…</p>}>
+      <Catalog />
+    </Suspense>
+  );
+}
+
+function Catalog() {
   const [events, setEvents] = useState<EventResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("ALL");
-  const [selectedCity, setSelectedCity] = useState<string>("ALL");
+  const routeParams = useSearchParams();
+  const search = useSyncExternalStore(
+    subscribeToFilters,
+    () => window.location.search,
+    () => routeParams.toString(),
+  );
+  const params = new URLSearchParams(search);
+  const query = params.get("q") ?? "";
+  const category = params.get("category") as EventCategory;
+  const selectedCategory = CATEGORY_LIST.includes(category) ? category : "ALL";
+  const selectedCity = params.get("city") || "ALL";
+  const savedOnly = params.get("saved") === "1";
+  const availableOnly = params.get("available") === "1";
+  const sortParam = params.get("sort");
+  const sort = sortParam === "price" || sortParam === "date" ? sortParam : "grouped";
+  const saved = useSavedShows();
+  const catalogQuery = params.toString();
+
+  function updateFilters(changes: Record<string, string | null>) {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, "", url);
+    window.dispatchEvent(new Event("bookit:filters"));
+  }
+
+  function resetFilters() {
+    updateFilters({ q: null, category: null, city: null, saved: null, available: null, sort: null });
+  }
 
   const loadEvents = useCallback(async () => {
     setError(null);
@@ -73,6 +121,21 @@ export default function HomePage() {
     return Array.from(unique).sort();
   }, [events]);
 
+  const matches = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    return events.filter((event) => {
+      if (savedOnly && !saved.has(event.id)) return false;
+      if (availableOnly && (event.availableSeats <= 0 || isPastDate(event.eventDate))) return false;
+      const matchesCity = selectedCity === "ALL" || extractCity(event.venue) === selectedCity;
+      const matchesQuery =
+        !trimmed ||
+        event.title.toLowerCase().includes(trimmed) ||
+        event.venue.toLowerCase().includes(trimmed) ||
+        (event.description?.toLowerCase().includes(trimmed) ?? false);
+      return matchesCity && matchesQuery;
+    });
+  }, [events, query, selectedCity, saved, savedOnly, availableOnly]);
+
   const categoryCounts = useMemo(() => {
     const counts: Record<EventCategory, number> = {
       CONCERT: 0,
@@ -82,27 +145,20 @@ export default function HomePage() {
       TECH: 0,
       OTHER: 0,
     };
-    for (const event of events) {
+    for (const event of matches) {
       counts[normalizeCategory(event.category)] += 1;
     }
     return counts;
-  }, [events]);
+  }, [matches]);
 
   const filteredEvents = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    return events.filter((event) => {
-      const matchesCategory =
-        selectedCategory === "ALL" || normalizeCategory(event.category) === selectedCategory;
-      const matchesCity =
-        selectedCity === "ALL" || extractCity(event.venue) === selectedCity;
-      const matchesQuery =
-        !trimmed ||
-        event.title.toLowerCase().includes(trimmed) ||
-        event.venue.toLowerCase().includes(trimmed) ||
-        (event.description?.toLowerCase().includes(trimmed) ?? false);
-      return matchesCategory && matchesCity && matchesQuery;
-    });
-  }, [events, query, selectedCategory, selectedCity]);
+    const results = matches.filter(
+      (event) => selectedCategory === "ALL" || normalizeCategory(event.category) === selectedCategory,
+    );
+    if (sort === "price") results.sort((a, b) => a.price - b.price);
+    if (sort === "date") results.sort((a, b) => Date.parse(a.eventDate) - Date.parse(b.eventDate));
+    return results;
+  }, [matches, selectedCategory, sort]);
 
   const groupedByCategory = useMemo(() => {
     const groups: { category: EventCategory; items: EventResponse[] }[] = [];
@@ -117,15 +173,16 @@ export default function HomePage() {
 
   const featuredEvent = useMemo(() => {
     const upcoming = events.filter((e) => !isPastDate(e.eventDate) && e.availableSeats > 0);
-    return (
-      upcoming.find((e) => normalizeCategory(e.category) === "CONCERT") ??
-      upcoming[0] ??
-      events[0] ??
-      null
-    );
+    return upcoming.find((e) => normalizeCategory(e.category) === "CONCERT") ?? upcoming[0] ?? null;
   }, [events]);
 
-  const isFiltered = selectedCategory !== "ALL" || selectedCity !== "ALL" || query.trim() !== "";
+  const isFiltered =
+    savedOnly ||
+    availableOnly ||
+    sort !== "grouped" ||
+    selectedCategory !== "ALL" ||
+    selectedCity !== "ALL" ||
+    query.trim() !== "";
   const featuredPoster = featuredEvent
     ? getEventPosterImage(featuredEvent.title, featuredEvent.category)
     : "/images/concert-arena.jpg";
@@ -133,125 +190,126 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* Sleek cinematic spotlight banner */}
-      <section className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-md">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={featuredPoster}
-          alt={featuredEvent?.title ?? "Featured live show"}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-black/25"
-        />
+      {!isFiltered && featuredEvent && (
+        <section className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-md">
+          <Image
+            fill
+            sizes=" (max-width: 1152px) 100vw, 1104px"
+            src={featuredPoster}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent"
+          />
 
-        <div className="relative z-10 flex flex-col justify-between gap-4 px-6 py-7 sm:flex-row sm:items-end sm:px-8 sm:py-8">
-          <div className="max-w-xl space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                Spotlight
-              </span>
-              {featuredMeta && (
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
-                  {featuredMeta.pluralLabel}
+          <div className="relative z-10 flex flex-col justify-between gap-4 px-6 py-7 sm:items-start sm:px-10 sm:py-10">
+            <div className="max-w-xl space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                  Spotlight
                 </span>
-              )}
+                {featuredMeta && (
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                    {featuredMeta.pluralLabel}
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">
+                {featuredEvent.title}
+              </h1>
+              <p className="text-xs text-white/85 sm:text-sm">
+                {featuredEvent.venue} &middot; {formatEventDate(featuredEvent.eventDate)}
+              </p>
             </div>
 
-            {featuredEvent ? (
-              <>
-                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                  {featuredEvent.title}
-                </h1>
-                <p className="text-xs text-white/85 sm:text-sm">
-                  {featuredEvent.venue} &middot; {formatEventDate(featuredEvent.eventDate)}
-                </p>
-              </>
-            ) : (
-              <>
-                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                  Concerts, comedy, sports &amp; live shows
-                </h1>
-                <p className="text-xs text-white/85 sm:text-sm">
-                  Hold seats in real time and book instantly.
-                </p>
-              </>
-            )}
-          </div>
-
-          {featuredEvent && (
             <Link
               href={`/events/${featuredEvent.id}`}
               className="inline-flex shrink-0 items-center justify-center rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow transition-colors hover:bg-rose-500"
             >
               Book tickets &middot; {formatPrice(featuredEvent.price)}
             </Link>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
-      {/* Compact single-bar filter row: categories + search + city */}
-      <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setSelectedCategory("ALL")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              selectedCategory === "ALL"
-                ? "bg-rose-600 text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            }`}
-          >
-            All ({events.length})
-          </button>
-
-          {CATEGORY_LIST.filter((cat) => categoryCounts[cat] > 0).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                selectedCategory === cat
-                  ? "bg-rose-600 text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
-            >
-              {CATEGORY_META[cat].pluralLabel} ({categoryCounts[cat]})
-            </button>
-          ))}
-        </div>
-
+      <section aria-label="Find events" className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
+            aria-label="Search events"
+            placeholder="Search shows, artists or venues"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search shows or venues..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-800 outline-none focus:border-rose-500 sm:w-52 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+            onChange={(e) => updateFilters({ q: e.target.value })}
+            className="catalog-field min-w-0 basis-full sm:flex-1"
           />
           <select
             aria-label="Filter by city"
+            className="catalog-field flex-1 sm:flex-none"
             value={selectedCity}
-            onChange={(e) => setSelectedCity(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-rose-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            onChange={(e) => updateFilters({ city: e.target.value === "ALL" ? null : e.target.value })}
           >
-            <option value="ALL">All Cities</option>
+            <option value="ALL">All cities</option>
+            {selectedCity !== "ALL" && !cities.includes(selectedCity) && <option>{selectedCity}</option>}
             {cities.map((city) => (
-              <option key={city} value={city}>
-                {city}
-              </option>
+              <option key={city}>{city}</option>
             ))}
           </select>
-          <button
-            type="button"
-            onClick={loadEvents}
-            disabled={loading}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          <select
+            aria-label="Sort events"
+            className="catalog-field flex-1 sm:flex-none"
+            value={sort}
+            onChange={(e) => updateFilters({ sort: e.target.value === "grouped" ? null : e.target.value })}
           >
-            {loading ? "..." : "Refresh"}
+            <option value="grouped">Recommended</option>
+            <option value="date">Earliest first</option>
+            <option value="price">Lowest price</option>
+          </select>
+          <button
+            className="catalog-field"
+            aria-pressed={savedOnly}
+            onClick={() => updateFilters({ saved: savedOnly ? null : "1" })}
+          >
+            ♥ Saved ({events.filter((event) => saved.has(event.id)).length})
+          </button>
+          <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-rose-600"
+              checked={availableOnly}
+              onChange={(e) => updateFilters({ available: e.target.checked ? "1" : null })}
+            />
+            Available only
+          </label>
+          <button
+            aria-label="Refresh events"
+            className="catalog-field"
+            disabled={loading}
+            onClick={loadEvents}
+          >
+            ↻
           </button>
         </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(["ALL", ...CATEGORY_LIST] as CategoryFilter[]).map((cat) => (
+            <button
+              key={cat}
+              aria-pressed={selectedCategory === cat}
+              onClick={() => updateFilters({ category: cat === "ALL" ? null : cat })}
+              className="shrink-0 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium hover:border-rose-500 aria-pressed:border-transparent aria-pressed:bg-rose-600 aria-pressed:text-white dark:border-slate-700"
+            >
+              {cat === "ALL" ? "All shows" : CATEGORY_META[cat].pluralLabel}
+              <span className="ml-2 text-xs opacity-80">
+                {cat === "ALL" ? matches.length : categoryCounts[cat]}
+              </span>
+            </button>
+          ))}
+        </div>
+        {savedOnly && (
+          <p className="text-sm">Saved in this browser. Use the heart on a show to save it.</p>
+        )}
       </section>
 
       {error && (
@@ -265,13 +323,13 @@ export default function HomePage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {[1, 2, 3, 4, 5].map((item) => (
             <div key={item} className="space-y-2">
-              <div className="aspect-[2/3] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="aspect-[4/5] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
               <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
             </div>
           ))}
         </div>
-      ) : filteredEvents.length === 0 ? (
+      ) : error && !events.length ? null : filteredEvents.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             {isFiltered ? "No shows match your filters" : "No events published yet"}
@@ -279,11 +337,7 @@ export default function HomePage() {
           {isFiltered && (
             <button
               type="button"
-              onClick={() => {
-                setQuery("");
-                setSelectedCategory("ALL");
-                setSelectedCity("ALL");
-              }}
+              onClick={resetFilters}
               className="mt-3 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
             >
               Reset filters
@@ -294,18 +348,16 @@ export default function HomePage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              {selectedCategory === "ALL" ? "Matching Shows" : CATEGORY_META[selectedCategory].pluralLabel}
+              {selectedCategory === "ALL"
+                ? "Matching Shows"
+                : CATEGORY_META[selectedCategory].pluralLabel}
               <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
                 ({filteredEvents.length})
               </span>
             </h2>
             <button
               type="button"
-              onClick={() => {
-                setQuery("");
-                setSelectedCategory("ALL");
-                setSelectedCity("ALL");
-              }}
+              onClick={resetFilters}
               className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
             >
               Clear filters
@@ -313,7 +365,7 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filteredEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
+              <EventCard key={event.id} event={event} catalogQuery={catalogQuery} />
             ))}
           </div>
         </section>
@@ -327,15 +379,18 @@ export default function HomePage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory(category)}
+                  onClick={() => {
+                    updateFilters({ category });
+                    window.scrollTo(0, 0);
+                  }}
                   className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
                 >
                   See all ({items.length}) &rsaquo;
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-4 overflow-x-auto py-1 sm:auto-cols-[30%] lg:grid-flow-row lg:grid-cols-5 lg:overflow-visible [&>article]:snap-start">
                 {items.map((event) => (
-                  <EventCard key={event.id} event={event} />
+                  <EventCard key={event.id} event={event} catalogQuery={catalogQuery} />
                 ))}
               </div>
             </section>

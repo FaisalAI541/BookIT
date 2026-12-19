@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
@@ -11,6 +12,8 @@ import type { EventResponse, SeatHoldResponse } from "@/lib/types";
 
 export function EventDetailClient() {
   const params = useParams<{ id: string }>();
+  const browse = useSearchParams().get("browse");
+  const catalogHref = browse ? `/?${new URLSearchParams(browse)}` : "/";
   const router = useRouter();
   const { user, token } = useAuth();
   const eventId = params?.id;
@@ -194,7 +197,7 @@ export function EventDetailClient() {
   if (error || !event) {
     return (
       <div className="space-y-4">
-        <Link href="/" className="inline-flex text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+        <Link href={catalogHref} className="inline-flex text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
           &larr; Back to events
         </Link>
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-6 py-8 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
@@ -217,7 +220,7 @@ export function EventDetailClient() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Link href="/" className="text-sm font-medium text-rose-600 hover:underline dark:text-rose-400">
+        <Link href={catalogHref} className="text-sm font-medium text-rose-600 hover:underline dark:text-rose-400">
           &larr; Back to events
         </Link>
         <button
@@ -232,10 +235,9 @@ export function EventDetailClient() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
           <div className="relative overflow-hidden bg-slate-900 px-6 py-8 text-white sm:px-8 sm:py-10">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image fill sizes=" (max-width: 1152px) 100vw, 1104px"
               src={posterSrc}
-              alt={event.title}
+              alt=""
               className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
             />
             <div
@@ -373,7 +375,7 @@ export function EventDetailClient() {
                 Sign in to temporarily hold seats or confirm a booking.
               </p>
               <Link
-                href={`/login?next=/events/${event.id}`}
+                href={{ pathname: "/login", query: { next: `/events/${event.id}${browse ? "?" + new URLSearchParams({ browse }) : ""}` } }}
                 className="block w-full rounded-xl bg-indigo-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
               >
                 Log in to book
@@ -401,8 +403,9 @@ export function EventDetailClient() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setSeats((s) => Math.max(1, s - 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    disabled={submitting || selectedSeats <= 1}
+                    onClick={() => setSeats(selectedSeats - 1)}
+                    className="disabled:opacity-40 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
                     aria-label="Decrease seats"
                   >
                     &minus;
@@ -410,21 +413,23 @@ export function EventDetailClient() {
                   <input
                     id="seat-count"
                     type="number"
+                    disabled={submitting}
                     min={1}
                     max={maxSelectableSeats}
                     value={selectedSeats}
                     onChange={(e) => {
                       const val = Number(e.target.value);
                       if (!Number.isNaN(val)) {
-                        setSeats(Math.max(1, Math.min(maxSelectableSeats, val)));
+                        setSeats(Math.max(1, Math.min(maxSelectableSeats, Math.trunc(val))));
                       }
                     }}
                     className="h-10 w-20 rounded-xl border border-slate-300 bg-transparent text-center text-sm font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700"
                   />
                   <button
                     type="button"
-                    onClick={() => setSeats((s) => Math.min(maxSelectableSeats, s + 1))}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    disabled={submitting || selectedSeats >= maxSelectableSeats}
+                    onClick={() => setSeats(selectedSeats + 1)}
+                    className="disabled:opacity-40 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
                     aria-label="Increase seats"
                   >
                     +
@@ -433,7 +438,7 @@ export function EventDetailClient() {
               </div>
 
               <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">Estimated total</span>
+                <span className="text-slate-500 dark:text-slate-400">{activeSeatCount} × {formatPrice(event.price)}</span>
                 <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {formatPrice(totalEstimate)}
                 </span>

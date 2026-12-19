@@ -8,3 +8,20 @@
 body {
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
+
+.catalog-field {
+  @apply min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium dark:border-slate-700 dark:bg-slate-900;
+}
+
+.catalog-field[aria-pressed="true"] {
+  @apply border-rose-600 bg-rose-600 text-white;
+}
+
+button:enabled, select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #f43f5e;
+  outline-offset: 2px;
+}
