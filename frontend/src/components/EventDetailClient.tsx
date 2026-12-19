@@ -235,7 +235,7 @@ export function EventDetailClient() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
           <div className="relative overflow-hidden bg-slate-900 px-6 py-8 text-white sm:px-8 sm:py-10">
-            <Image fill sizes=" (max-width: 1152px) 100vw, 1104px"
+            <Image unoptimized fill sizes=" (max-width: 1152px) 100vw, 1104px"
               src={posterSrc}
               alt=""
               className="absolute inset-0 h-full w-full object-cover object-center opacity-55"

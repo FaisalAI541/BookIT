@@ -18,11 +18,11 @@ export function EventCard({ event, catalogQuery }: { event: EventResponse; catal
   const posterSrc = getEventPosterImage(event.title, event.category);
 
   return (
-    <article className="relative min-w-0">
+    <article className="show-card relative min-w-0">
       <Link href={{ pathname: `/events/${event.id}`, query: catalogQuery ? { browse: catalogQuery } : {} }} className="group flex flex-col">
         {/* Sleek 4:5 BookMyShow-style poster image */}
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-slate-900 shadow-sm ring-1 ring-slate-200/70 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md dark:ring-slate-800">
-          <Image
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-t-2xl bg-slate-900 shadow-sm ring-1 ring-slate-200/70 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md dark:ring-slate-800">
+          <Image unoptimized
             fill
             sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 210px"
             src={posterSrc}
@@ -59,7 +59,7 @@ export function EventCard({ event, catalogQuery }: { event: EventResponse; catal
         </div>
 
         {/* Minimal, non-bulky text below poster */}
-        <div className="mt-2.5 space-y-0.5 px-0.5">
+        <div className="space-y-1 px-3.5 pt-3 pb-4">
           <h3 className="line-clamp-2 text-base font-semibold text-slate-900 transition-colors group-hover:text-rose-600 dark:text-white dark:group-hover:text-rose-400">
             {event.title}
           </h3>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -9,6 +10,7 @@ const emptySubscribe = () => () => {};
 
 export function Navbar() {
   const pathname = usePathname();
+  const {theme, setTheme} = useTheme();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
@@ -31,18 +33,19 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-black text-white shadow-sm">
+            <span className="hidden min-[390px]:flex h-8 w-8 items-center justify-center rounded-lg bg-rose-700 text-sm font-black text-white shadow-sm">
               B
             </span>
-            <span>BookIt</span>
+            <span className="text-2xl font-black tracking-tighter">BookIt</span>
           </Link>
           <nav className="hidden items-center gap-1 sm:flex">
             <Link href="/" className={navLinkClass("/")}>
               Events
             </Link>
+            <Link href="/community" className={navLinkClass("/community")}>Community</Link>
             {activeUser && (
               <Link href="/bookings" className={navLinkClass("/bookings")}>
                 My Bookings
@@ -57,6 +60,9 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <select aria-label="Color theme" className="theme-select" value={hydrated ? theme ?? "system" : "system"} onChange={event => setTheme(event.target.value)}>
+            <option value="system">◐ Auto</option><option value="light">☀ Light</option><option value="dark">☾ Dark</option>
+          </select>
           {showLoading ? (
             <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
           ) : activeUser ? (
@@ -89,7 +95,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
+                className="rounded-lg bg-rose-700 px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rose-600"
               >
                 Sign up
               </Link>
@@ -103,6 +109,7 @@ export function Navbar() {
         <Link href="/" className={navLinkClass("/")}>
           Events
         </Link>
+        <Link href="/community" className={navLinkClass("/community")}>Community</Link>
         {activeUser && (
           <Link href="/bookings" className={navLinkClass("/bookings")}>
             My Bookings

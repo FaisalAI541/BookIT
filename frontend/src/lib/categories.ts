@@ -127,21 +127,21 @@ export function getEventPosterImage(title: string, category?: string | null): st
 
   if (normalized === "CONCERT") {
     if (lower.includes("prateek") || lower.includes("anuv") || lower.includes("acoustic")) {
-      return "/images/concert-indie.jpg";
+      return "/images/concert-indie.webp";
     }
-    return "/images/concert-arena.jpg";
+    return "/images/concert-arena.webp";
   }
   if (normalized === "COMEDY") {
-    return "/images/comedy-standup.jpg";
+    return "/images/comedy-standup.webp";
   }
   if (normalized === "SPORTS") {
-    return "/images/sports-cricket.jpg";
+    return "/images/sports-cricket.webp";
   }
   if (normalized === "THEATRE") {
-    return "/images/theatre-musical.jpg";
+    return "/images/theatre-musical.webp";
   }
   if (normalized === "TECH") {
-    return "/images/tech-summit.jpg";
+    return "/images/tech-summit.webp";
   }
-  return "/images/concert-arena.jpg";
+  return "/images/concert-arena.webp";
 }
