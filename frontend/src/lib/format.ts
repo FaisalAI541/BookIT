@@ -39,3 +39,20 @@ export function formatCountdown(remainingMs: number): string {
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
+
+export const seatsPerRow = 8;
+
+export function rowLabel(index: number): string {
+  let row = index + 1;
+  let label = "";
+  while (row > 0) {
+    row--;
+    label = String.fromCharCode(65 + row % 26) + label;
+    row = Math.floor(row / 26);
+  }
+  return label;
+}
+
+export function seatLabel(number: number): string {
+  return rowLabel(Math.floor((number - 1) / seatsPerRow)) + ((number - 1) % seatsPerRow + 1);
+}

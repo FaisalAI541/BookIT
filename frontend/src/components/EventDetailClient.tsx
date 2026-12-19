@@ -7,8 +7,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
-import { formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
-import type { EventResponse, SeatHoldResponse } from "@/lib/types";
+import { SeatPicker } from "./SeatPicker";
+import { seatLabel, formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
+import type { EventResponse, SeatMap, SeatHoldResponse } from "@/lib/types";
 
 export function EventDetailClient() {
   const params = useParams<{ id: string }>();
@@ -23,7 +24,8 @@ export function EventDetailClient() {
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const [seats, setSeats] = useState(1);
+  const [numbers, setNumbers] = useState<number[]>([]);
+  const [map, setMap] = useState<SeatMap | null>(null);
   const [hold, setHold] = useState<SeatHoldResponse | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -35,7 +37,8 @@ export function EventDetailClient() {
     setError(null);
     setLoading(true);
     try {
-      const data = await eventsApi.getById(eventId);
+      const [data, layout] = await Promise.all([eventsApi.getById(eventId), eventsApi.seats(eventId)]);
+      setMap(layout);
       setEvent(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load event");
@@ -52,8 +55,9 @@ export function EventDetailClient() {
 
     async function fetchInitial() {
       try {
-        const data = await eventsApi.getById(eventId);
+        const [data, layout] = await Promise.all([eventsApi.getById(eventId), eventsApi.seats(eventId)]);
         if (active) {
+          setMap(layout);
           setEvent(data);
           setError(null);
         }
@@ -98,10 +102,10 @@ export function EventDetailClient() {
     return () => window.clearInterval(timer);
   }, [hold, loadEvent]);
 
-  const maxSelectableSeats = event ? Math.min(10, Math.max(1, event.availableSeats)) : 1;
+  const availableNumbers = numbers.filter(n => map && n <= map.availableThrough && !map.held.includes(n) && !map.booked.includes(n));
   const past = event ? isPastDate(event.eventDate) : false;
   const soldOut = event ? !past && event.availableSeats <= 0 : false;
-  const selectedSeats = Math.min(seats, maxSelectableSeats);
+  const selectedSeats = availableNumbers.length;
 
   async function handleHoldSeats() {
     if (!event || !token) {
@@ -110,9 +114,10 @@ export function EventDetailClient() {
     setSubmitting(true);
     setActionMessage(null);
     try {
-      const createdHold = await holdsApi.create({ eventId: event.id, seats: selectedSeats }, token);
+      const createdHold = await holdsApi.create({ eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers }, token);
       setRemainingMs(Math.max(0, new Date(createdHold.expiresAt).getTime() - Date.now()));
       setHold(createdHold);
+      setNumbers([]);
       setActionMessage({
         type: "success",
         text: `${createdHold.seats} seat${createdHold.seats === 1 ? "" : "s"} held! Confirm before the timer expires.`,
@@ -121,8 +126,9 @@ export function EventDetailClient() {
     } catch (err) {
       setActionMessage({
         type: "error",
-        text: err instanceof ApiError ? err.message : "Could not hold seats",
+        text: err instanceof ApiError && err.status === 409 ? "Those seats just became unavailable. Choose again." : "Could not hold seats",
       });
+      await loadEvent();
     } finally {
       setSubmitting(false);
     }
@@ -161,7 +167,7 @@ export function EventDetailClient() {
     try {
       const payload = withHold && hold
         ? { eventId: event.id, seats: hold.seats, holdId: hold.holdId }
-        : { eventId: event.id, seats: selectedSeats };
+        : { eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers };
       const booking = await bookingsApi.create(payload, token);
       setHold(null);
       setRemainingMs(0);
@@ -305,6 +311,8 @@ export function EventDetailClient() {
                 />
               </div>
             </div>
+            {map && !past && <SeatPicker map={map} selected={hold?.seatNumbers ?? availableNumbers}
+              disabled={!user || !!hold || submitting} onChange={setNumbers} />}
           </div>
         </div>
 
@@ -341,7 +349,7 @@ export function EventDetailClient() {
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-indigo-900 dark:text-indigo-100">
-                  {hold.seats} seat{hold.seats === 1 ? "" : "s"} reserved exclusively for you.
+                  {hold.seats} seat{hold.seats === 1 ? "" : "s"} held for you{hold.seatNumbers?.length ? ` · ${hold.seatNumbers.map(seatLabel).join(", ")}` : ""}.
                 </p>
               </div>
 
@@ -393,49 +401,9 @@ export function EventDetailClient() {
             </p>
           ) : (
             <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="seat-count"
-                  className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
-                >
-                  Number of seats
-                </label>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={submitting || selectedSeats <= 1}
-                    onClick={() => setSeats(selectedSeats - 1)}
-                    className="disabled:opacity-40 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                    aria-label="Decrease seats"
-                  >
-                    &minus;
-                  </button>
-                  <input
-                    id="seat-count"
-                    type="number"
-                    disabled={submitting}
-                    min={1}
-                    max={maxSelectableSeats}
-                    value={selectedSeats}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!Number.isNaN(val)) {
-                        setSeats(Math.max(1, Math.min(maxSelectableSeats, Math.trunc(val))));
-                      }
-                    }}
-                    className="h-10 w-20 rounded-xl border border-slate-300 bg-transparent text-center text-sm font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700"
-                  />
-                  <button
-                    type="button"
-                    disabled={submitting || selectedSeats >= maxSelectableSeats}
-                    onClick={() => setSeats(selectedSeats + 1)}
-                    className="disabled:opacity-40 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 text-lg font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                    aria-label="Increase seats"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
+              <p className="text-sm font-medium" aria-live="polite">
+                {selectedSeats ? availableNumbers.map(seatLabel).join(", ") : "Choose seats on the map to continue."}
+              </p>
 
               <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
                 <span className="text-slate-500 dark:text-slate-400">{activeSeatCount} × {formatPrice(event.price)}</span>
@@ -446,15 +414,15 @@ export function EventDetailClient() {
 
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !selectedSeats}
                 onClick={handleHoldSeats}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
               >
-                {submitting ? "Working..." : "Hold seats (5 min lock)"}
+                {submitting ? "Working..." : "Hold selected seats"}
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !selectedSeats}
                 onClick={() => handleConfirmBooking(false)}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >

@@ -1,5 +1,6 @@
 package com.bookit.backend.hold;
 
+import java.util.List;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,6 +57,12 @@ public class InMemorySeatHoldStore implements SeatHoldStore {
         if (!hold.isExpired(clock.instant())) {
             holdsById.put(hold.holdId(), hold);
         }
+    }
+
+    @Override
+    public synchronized List<SeatHoldRecord> activeHolds(Long eventId) {
+        pruneExpired(clock.instant());
+        return holdsById.values().stream().filter(h -> h.eventId().equals(eventId)).toList();
     }
 
     public synchronized void clear() {

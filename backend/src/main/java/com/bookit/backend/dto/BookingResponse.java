@@ -1,5 +1,6 @@
 package com.bookit.backend.dto;
 
+import java.util.List;
 import com.bookit.backend.model.Booking;
 import com.bookit.backend.model.BookingStatus;
 import java.math.BigDecimal;
@@ -16,7 +17,8 @@ public record BookingResponse(
         BigDecimal totalPrice,
         BookingStatus status,
         LocalDateTime createdAt,
-        LocalDateTime cancelledAt
+        LocalDateTime cancelledAt,
+        List<Integer> seatNumbers
 ) {
     public static BookingResponse from(Booking booking) {
         return new BookingResponse(
@@ -30,7 +32,7 @@ public record BookingResponse(
                 booking.getTotalPrice(),
                 booking.getStatus(),
                 booking.getCreatedAt(),
-                booking.getCancelledAt()
+                booking.getCancelledAt(), booking.getSeatNumbers().stream().sorted().toList()
         );
     }
 }

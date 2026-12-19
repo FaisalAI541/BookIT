@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi } from "@/lib/api";
-import { formatEventDate, formatPrice } from "@/lib/format";
+import { seatLabel, formatEventDate, formatPrice } from "@/lib/format";
 import type { BookingResponse } from "@/lib/types";
 
 export default function BookingsPage() {
@@ -186,7 +186,7 @@ export default function BookingsPage() {
                 </p>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {booking.seats} seat{booking.seats === 1 ? "" : "s"} &middot; Booked{" "}
+                  {booking.seats} seat{booking.seats === 1 ? "" : "s"} {booking.seatNumbers?.map(seatLabel).join(", ")} &middot; Booked{" "}
                   {formatEventDate(booking.createdAt)}
                   {booking.cancelledAt ? ` · Cancelled ${formatEventDate(booking.cancelledAt)}` : ""}
                 </p>

@@ -28,6 +28,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     Optional<Booking> findWithDetailsById(@Param("id") Long id);
 
+    @Query("select n from Booking b join b.seatNumbers n where b.event.id = :eventId and b.status = com.bookit.backend.model.BookingStatus.CONFIRMED")
+    List<Integer> bookedNumbers(@Param("eventId") Long eventId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Booking b WHERE b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);

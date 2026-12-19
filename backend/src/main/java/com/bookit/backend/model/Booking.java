@@ -1,5 +1,9 @@
 package com.bookit.backend.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import java.util.Set;
+import java.util.HashSet;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,6 +49,15 @@ public class Booking {
     private LocalDateTime createdAt;
 
     private LocalDateTime cancelledAt;
+
+    @ElementCollection
+    @CollectionTable(name = "booking_seats", joinColumns = @JoinColumn(name = "booking_id"))
+    @Column(name = "seat_number", nullable = false)
+    private Set<Integer> seatNumbers = new HashSet<>();
+
+    public Set<Integer> getSeatNumbers() {
+        return seatNumbers;
+    }
 
     protected Booking() {
     }

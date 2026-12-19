@@ -25,13 +25,15 @@ public class SeatHoldService {
     private final EventRepository eventRepository;
     private final SeatHoldStore seatHoldStore;
     private final RedisProperties redisProperties;
+    private final SeatMapService seatMaps;
     private final Clock clock;
 
     public SeatHoldService(
             EventRepository eventRepository,
             SeatHoldStore seatHoldStore,
             RedisProperties redisProperties,
-            Clock clock) {
+            SeatMapService seatMaps, Clock clock) {
+        this.seatMaps = seatMaps;
         this.eventRepository = eventRepository;
         this.seatHoldStore = seatHoldStore;
         this.redisProperties = redisProperties;
@@ -49,6 +51,12 @@ public class SeatHoldService {
                     HttpStatus.CONFLICT, "Cannot hold seats for a past event");
         }
 
+        var numbers = request.seatNumbers();
+        if (numbers == null) {
+            numbers = seatMaps.assignAvailable(event, request.seats(), null);
+        } else {
+            seatMaps.validate(event, request.seats(), numbers, null);
+        }
         Duration ttl = redisProperties.getSeatHoldTtl();
         Instant expiresAt = clock.instant().plus(ttl);
         SeatHoldRecord hold = new SeatHoldRecord(
@@ -56,7 +64,7 @@ public class SeatHoldService {
                 event.getId(),
                 currentUser.getId(),
                 request.seats(),
-                expiresAt
+                expiresAt, numbers
         );
 
         boolean created = seatHoldStore.tryCreateHold(hold, event.getAvailableSeats(), ttl);

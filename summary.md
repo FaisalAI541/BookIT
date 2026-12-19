@@ -31,6 +31,10 @@
 
 ### Current work on develop
 
+- BookIt-managed events expose a public seat map at `GET /api/events/{id}/seats`. The UI groups seat numbers into eight-seat rows. Existing inventory without assigned numbers occupies the back of the layout.
+- Holds and direct bookings accept an optional `seatNumbers` list. Selection is checked under the event lock. Confirmed seat numbers appear in booking history. Quantity-only clients receive automatic seat assignments.
+
+
 - Browse by city, category, availability or saved shows. Sort results by date or price. Small screens support horizontal swiping in category rows.
 - Hearts store event IDs under `bookit.savedShows` in browser local storage, shared across accounts on the same browser profile. No backend changes.
 - Seat controls enforce whole numbers and show the price calculation. The existing hold and booking APIs remain unchanged.
@@ -199,7 +203,7 @@ The catalog, spotlight and detail header use `next/image` with responsive sizing
 Prioritized ideas for Codex to tackle next on `develop`:
 
 ### High Value / Product Features
-1. **Interactive Seat Selection Map:** Replace numeric seat count with a real venue layout (rows A–J, seat states: available / held / booked, tiered pricing e.g. Silver / Gold / VIP). Requires `Seat` / `EventSeat` entity and per-seat Redis locks.
+1. **Venue-specific seating:** Extend the numbered seat map with custom venue layouts and pricing tiers.
 2. **Event Editing & Server-Side Pagination/Filtering:** Add `PUT /api/events/{id}` (`ADMIN`) and query params (`?category=&city=&q=&page=&size=`) on `GET /api/events`, updating `/admin` to support editing.
 3. **Unique Posters & Image Upload:** Add `imageUrl` on `Event`, support uploading/linking custom posters, and optimize images in `frontend/public/images/` (convert to smaller WebP files).
 4. **Horizontal Carousels & Polish:** Add arrow controls to scrollable rows, skeleton shimmer improvements, and toast notifications instead of inline banners.

@@ -36,6 +36,7 @@ public class BookingService {
     private final SeatHoldStore seatHoldStore;
     private final EventCache eventCache;
     private final BookingEventPublisher bookingEventPublisher;
+    private final SeatMapService seatMaps;
     private final Clock clock;
 
     public BookingService(
@@ -45,7 +46,8 @@ public class BookingService {
             SeatHoldStore seatHoldStore,
             EventCache eventCache,
             BookingEventPublisher bookingEventPublisher,
-            Clock clock) {
+            SeatMapService seatMaps, Clock clock) {
+        this.seatMaps = seatMaps;
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
         this.userRepository = userRepository;
@@ -96,6 +98,19 @@ public class BookingService {
             }
         }
 
+        List<Integer> numbers = request.seatNumbers();
+        if (validatedHold != null) {
+            if (numbers != null && !numbers.equals(validatedHold.seatNumbers())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seat selection differs from hold");
+            }
+            numbers = validatedHold.seatNumbers();
+        }
+        if (numbers == null) {
+            numbers = seatMaps.assignAvailable(event, request.seats(), holdId);
+        } else {
+            seatMaps.validate(event, request.seats(), numbers, validatedHold == null ? null : holdId);
+        }
+
         User user = userRepository.findById(currentUser.getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "User account not found"));
@@ -104,6 +119,7 @@ public class BookingService {
         BigDecimal totalPrice = event.getPrice().multiply(BigDecimal.valueOf(request.seats()));
 
         Booking booking = new Booking(user, event, request.seats(), totalPrice);
+        booking.getSeatNumbers().addAll(numbers);
         Booking saved = bookingRepository.saveAndFlush(booking);
         BookingEventMessage createdEvent = BookingEventMessage.from(
                 saved, BookingEventType.BOOKING_CREATED, clock.instant());

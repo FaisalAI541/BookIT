@@ -5,6 +5,7 @@ import type {
   CreateEventRequest,
   EventResponse,
   SeatHoldResponse,
+  SeatMap,
   UserResponse,
 } from "./types";
 
@@ -106,6 +107,9 @@ export const authApi = {
 };
 
 export const eventsApi = {
+  seats(id: number | string) {
+    return request<SeatMap>(`/api/events/${id}/seats`);
+  },
   list() {
     return request<EventResponse[]>("/api/events");
   },
@@ -128,7 +132,7 @@ export const eventsApi = {
 };
 
 export const holdsApi = {
-  create(payload: { eventId: number; seats: number }, token: string) {
+  create(payload: { eventId: number; seats: number; seatNumbers?: number[] }, token: string) {
     return request<SeatHoldResponse>("/api/holds", {
       method: "POST",
       token,

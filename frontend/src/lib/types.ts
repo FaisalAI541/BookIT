@@ -48,11 +48,19 @@ export interface CreateEventRequest {
   category?: EventCategory;
 }
 
+export interface SeatMap {
+  totalSeats: number;
+  availableThrough: number;
+  held: number[];
+  booked: number[];
+}
+
 export interface SeatHoldResponse {
   holdId: string;
   eventId: number;
   userId: number;
   seats: number;
+  seatNumbers?: number[] | null;
   expiresAt: string;
 }
 
@@ -64,6 +72,7 @@ export interface BookingResponse {
   venue: string;
   eventDate: string;
   seats: number;
+  seatNumbers?: number[] | null;
   totalPrice: number;
   status: BookingStatus;
   createdAt: string;
@@ -73,5 +82,6 @@ export interface BookingResponse {
 export interface CreateBookingRequest {
   eventId: number;
   seats: number;
+  seatNumbers?: number[] | null;
   holdId?: string;
 }

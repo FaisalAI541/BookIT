@@ -1,5 +1,6 @@
 package com.bookit.backend.hold;
 
+import java.util.Objects;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -207,6 +208,21 @@ public class RedisSeatHoldStore implements SeatHoldStore {
             );
         } catch (RuntimeException ex) {
             log.warn("Failed to restore seat hold {} after rollback: {}", hold.holdId(), ex.getMessage());
+        }
+    }
+
+    @Override
+    public List<SeatHoldRecord> activeHolds(Long eventId) {
+        try {
+            Instant now = clock.instant();
+            var ids = redisTemplate.opsForZSet().rangeByScore(zsetKey(eventId), now.toEpochMilli() + 1, Double.POSITIVE_INFINITY);
+            if (ids == null || ids.isEmpty()) return List.of();
+            var values = redisTemplate.opsForValue().multiGet(ids.stream().map(RedisSeatHoldStore::holdKey).toList());
+            return values.stream().filter(Objects::nonNull)
+                    .map(json -> objectMapper.readValue(json, SeatHoldRecord.class))
+                    .filter(h -> !h.isExpired(now)).toList();
+        } catch (DataAccessException ex) {
+            throw serviceUnavailable("read seat map", ex);
         }
     }
 

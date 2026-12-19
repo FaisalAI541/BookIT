@@ -1,5 +1,6 @@
 package com.bookit.backend.dto;
 
+import java.util.List;
 import com.bookit.backend.hold.SeatHoldRecord;
 import java.time.Instant;
 
@@ -8,7 +9,8 @@ public record SeatHoldResponse(
         Long eventId,
         Long userId,
         Integer seats,
-        Instant expiresAt
+        Instant expiresAt,
+        List<Integer> seatNumbers
 ) {
     public static SeatHoldResponse from(SeatHoldRecord record) {
         return new SeatHoldResponse(
@@ -16,7 +18,7 @@ public record SeatHoldResponse(
                 record.eventId(),
                 record.userId(),
                 record.seats(),
-                record.expiresAt()
+                record.expiresAt(), record.seatNumbers()
         );
     }
 }

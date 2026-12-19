@@ -296,6 +296,48 @@ class SeatHoldAndCacheIntegrationTest {
     }
 
     @Test
+    void selectedSeatsStayReservedAcrossLegacyBookingAndReopenOnCancellation() throws Exception {
+        var id = event.getId();
+        var numbers = List.of(9, 10);
+        var hold = seatHoldService.createHold(new CreateSeatHoldRequest(id, 2, numbers), alice);
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.held.length()", is(2)));
+
+        mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 2, null, numbers)))).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 7)))).andExpect(status().isCreated());
+
+        var result = mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 2, hold.holdId())))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.seatNumbers[0]", is(9))).andReturn();
+        long bookingId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(jsonPath("$.booked.length()", is(9)));
+        mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(jsonPath("$.booked.length()", is(7)));
+        assertThat(seatHoldService.createHold(new CreateSeatHoldRequest(id, 2, numbers), bob).seatNumbers()).isEqualTo(numbers);
+    }
+
+    @Test
+    void duplicateNumbersAreRejectedAndReleasedSeatsCanBeHeldAgain() throws Exception {
+        var id = event.getId();
+        mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateSeatHoldRequest(id, 2, List.of(1, 1))))).andExpect(status().isBadRequest());
+        var request = new CreateSeatHoldRequest(id, 1, List.of(2));
+        var hold = seatHoldService.createHold(request, alice);
+        mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+        seatHoldService.releaseHold(hold.holdId(), alice);
+        assertThat(seatHoldService.createHold(request, bob).seatNumbers()).containsExactly(2);
+    }
+
+    @Test
     void concurrentHoldsCannotOverReserveSeats() throws Exception {
         int threads = 12;
         int seatsPerHold = 3; // 10 total seats -> at most 3 holds (9 seats) succeed
