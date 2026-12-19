@@ -163,7 +163,7 @@ The API starts on `http://localhost:8080`.
 - `GET /api/events/{id}` — Get an event by ID (public)
 - `DELETE /api/events/{id}` — Delete an event by ID (requires `ADMIN` role)
 
-> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`. Kafka settings default to `KAFKA_BOOTSTRAP_SERVERS=localhost:9092`, `KAFKA_ENABLED=true`, `KAFKA_BOOKING_EVENTS_TOPIC=bookit.booking.events`, and `KAFKA_CONSUMER_GROUP_ID=bookit-notifications`.
+> **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`. Kafka settings default to `KAFKA_BOOTSTRAP_SERVERS=localhost:9092`, `KAFKA_ENABLED=true`, `KAFKA_BOOKING_EVENTS_TOPIC=bookit.booking.events`, and `KAFKA_CONSUMER_GROUP_ID=bookit-notifications`. CORS defaults to `CORS_ALLOWED_ORIGINS=http://localhost:3000` (comma-separated).
 
 ### Seat Holds (Authenticated)
 - `POST /api/holds` — Temporarily hold seats in Redis using an atomic Lua script (`409 Conflict` if insufficient unheld seats or past event)
