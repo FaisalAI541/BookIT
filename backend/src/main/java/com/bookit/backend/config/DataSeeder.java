@@ -37,6 +37,7 @@ public class DataSeeder implements ApplicationRunner {
                 .withNano(0);
 
         List<SeedEvent> catalog = List.of(
+                // Concerts (5)
                 new SeedEvent(
                         "Arijit Singh Live in Concert",
                         "An unforgettable evening of soulful hits, live orchestral arrangements, and stadium sing-alongs under the stars.",
@@ -59,6 +60,21 @@ public class DataSeeder implements ApplicationRunner {
                         300, 210, new BigDecimal("1799.00"), "CONCERT"
                 ),
                 new SeedEvent(
+                        "Diljit Dosanjh — Dil-Luminati",
+                        "High-octane arena night featuring chart-topping Punjabi hits, live dhol ensembles, and dazzling visuals.",
+                        "Indira Gandhi Arena, Delhi",
+                        base.plusDays(21),
+                        700, 88, new BigDecimal("3499.00"), "CONCERT"
+                ),
+                new SeedEvent(
+                        "Anuv Jain — Acoustic Evenings",
+                        "Stripped-back sunset concert celebrating indie songwriting and heartfelt crowd sing-alongs.",
+                        "Shilpakala Vedika, Hyderabad",
+                        base.plusDays(12).withHour(18).withMinute(30),
+                        240, 165, new BigDecimal("1299.00"), "CONCERT"
+                ),
+                // Comedy (5)
+                new SeedEvent(
                         "Zakir Khan — Papa Yaar Live",
                         "Brand-new stand-up special packed with storytelling, family nostalgia, and signature observational comedy.",
                         "Good Shepherd Auditorium, Bengaluru",
@@ -72,6 +88,28 @@ public class DataSeeder implements ApplicationRunner {
                         base.plusDays(6).withHour(20),
                         220, 145, new BigDecimal("1299.00"), "COMEDY"
                 ),
+                new SeedEvent(
+                        "Abhishek Upmanyu — Toxic",
+                        "Razor-sharp observational comedy taking on everyday chaos, office life, and modern relationships.",
+                        "MLR Convention Centre, Bengaluru",
+                        base.plusDays(14).withHour(19).withMinute(30),
+                        200, 44, new BigDecimal("1199.00"), "COMEDY"
+                ),
+                new SeedEvent(
+                        "Kenny Sebastian — Professor of Tomfoolery",
+                        "Musical stand-up blending catchy guitar riffs, improv banter, and feel-good storytelling.",
+                        "Kala Mandir, Hyderabad",
+                        base.plusDays(19).withHour(20),
+                        190, 130, new BigDecimal("899.00"), "COMEDY"
+                ),
+                new SeedEvent(
+                        "Anubhav Singh Bassi — Kisi Ko Batana Mat",
+                        "Classic hostel anecdotes and chaotic real-life stories told at breakneck comedic pace.",
+                        "Talkatora Stadium, Delhi",
+                        base.plusDays(23).withHour(19),
+                        320, 62, new BigDecimal("1499.00"), "COMEDY"
+                ),
+                // Sports (4)
                 new SeedEvent(
                         "RCB vs CSK — T20 Derby",
                         "Electric floodlit rivalry clash with live DJ sets, fan zones, and unforgettable last-over drama.",
@@ -87,6 +125,21 @@ public class DataSeeder implements ApplicationRunner {
                         500, 310, new BigDecimal("1599.00"), "SPORTS"
                 ),
                 new SeedEvent(
+                        "Sunrisers vs Delhi Capitals",
+                        "High-scoring evening clash under bright stadium lights with big sixes and electric crowd chants.",
+                        "Rajiv Gandhi Stadium, Hyderabad",
+                        base.plusDays(17).withHour(19).withMinute(30),
+                        450, 260, new BigDecimal("1299.00"), "SPORTS"
+                ),
+                new SeedEvent(
+                        "Pro Kabaddi — Bengaluru Bulls Home Leg",
+                        "Fast-paced indoor arena thriller packed with super raids, tackles, and non-stop crowd energy.",
+                        "Kanteerava Indoor Stadium, Bengaluru",
+                        base.plusDays(20).withHour(20),
+                        300, 180, new BigDecimal("699.00"), "SPORTS"
+                ),
+                // Theatre (4)
+                new SeedEvent(
                         "Mughal-e-Azam: The Musical",
                         "Broadway-style theatrical production bringing classic cinema to life with live singing and Kathak choreography.",
                         "NCPA Jamshed Bhabha Theatre, Mumbai",
@@ -100,6 +153,21 @@ public class DataSeeder implements ApplicationRunner {
                         base.plusDays(18).withHour(18).withMinute(30),
                         200, 40, new BigDecimal("2199.00"), "THEATRE"
                 ),
+                new SeedEvent(
+                        "The Phantom of the Opera — Gala",
+                        "Grand orchestral stage gala featuring sweeping melodies, dramatic lighting, and opulent period costumes.",
+                        "Chowdiah Memorial Hall, Bengaluru",
+                        base.plusDays(22).withHour(19),
+                        220, 140, new BigDecimal("1899.00"), "THEATRE"
+                ),
+                new SeedEvent(
+                        "Mahabharata: An Epic Retelling",
+                        "Contemporary ensemble theatre weaving timeless mythology with striking stagecraft and live percussion.",
+                        "Prithvi Theatre, Mumbai",
+                        base.plusDays(10).withHour(18),
+                        160, 25, new BigDecimal("999.00"), "THEATRE"
+                ),
+                // Tech (4)
                 new SeedEvent(
                         "Spring Boot & Microservices Live",
                         "Hands-on backend engineering workshop covering PostgreSQL locking, Redis caching, and resilient API design.",
@@ -120,6 +188,13 @@ public class DataSeeder implements ApplicationRunner {
                         "T-Hub 2.0, Hyderabad",
                         base.plusDays(7).withHour(18),
                         150, 28, new BigDecimal("799.00"), "TECH"
+                ),
+                new SeedEvent(
+                        "Cloud Native & Kubernetes Con",
+                        "Full-day engineering track covering production observability, scaling stateful workloads, and security.",
+                        "Jio World Convention Centre, Mumbai",
+                        base.plusDays(24).withHour(9).withMinute(30),
+                        400, 275, new BigDecimal("1999.00"), "TECH"
                 )
         );
 

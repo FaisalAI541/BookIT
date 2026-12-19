@@ -9,6 +9,7 @@ import {
   CATEGORY_META,
   extractCity,
   getCategoryMeta,
+  getEventPosterImage,
   normalizeCategory,
 } from "@/lib/categories";
 import { formatEventDate, formatPrice, isPastDate } from "@/lib/format";
@@ -125,118 +126,80 @@ export default function HomePage() {
   }, [events]);
 
   const isFiltered = selectedCategory !== "ALL" || selectedCity !== "ALL" || query.trim() !== "";
+  const featuredPoster = featuredEvent
+    ? getEventPosterImage(featuredEvent.title, featuredEvent.category)
+    : "/images/concert-arena.jpg";
   const featuredMeta = featuredEvent ? getCategoryMeta(featuredEvent.category) : null;
 
   return (
-    <div className="space-y-8">
-      {/* BookMyShow-style Featured Spotlight Banner */}
-      <section
-        className={`relative overflow-hidden rounded-3xl bg-gradient-to-br px-6 py-9 text-white shadow-lg sm:px-10 sm:py-11 ${
-          featuredMeta?.posterGradient ?? "from-rose-600 via-indigo-800 to-slate-950"
-        }`}
-      >
+    <div className="space-y-6">
+      {/* Sleek cinematic spotlight banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-slate-900 text-white shadow-md">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={featuredPoster}
+          alt={featuredEvent?.title ?? "Featured live show"}
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+        />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-3xl"
+          className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-black/25"
         />
 
-        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="max-w-2xl space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
-                Featured Show
+        <div className="relative z-10 flex flex-col justify-between gap-4 px-6 py-7 sm:flex-row sm:items-end sm:px-8 sm:py-8">
+          <div className="max-w-xl space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                Spotlight
               </span>
-              {featuredEvent && featuredMeta && (
-                <span className="rounded-full border border-white/25 bg-black/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/95">
-                  {featuredMeta.tagline}
+              {featuredMeta && (
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
+                  {featuredMeta.pluralLabel}
                 </span>
               )}
             </div>
 
             {featuredEvent ? (
               <>
-                <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
                   {featuredEvent.title}
                 </h1>
-                <p className="text-sm text-white/90 sm:text-base">
+                <p className="text-xs text-white/85 sm:text-sm">
                   {featuredEvent.venue} &middot; {formatEventDate(featuredEvent.eventDate)}
                 </p>
-                {featuredEvent.description && (
-                  <p className="max-w-xl text-sm text-white/80 line-clamp-2">
-                    {featuredEvent.description}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    href={`/events/${featuredEvent.id}`}
-                    className="rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-slate-900 shadow-sm transition-transform hover:scale-[1.02]"
-                  >
-                    Book now &middot; {formatPrice(featuredEvent.price)}
-                  </Link>
-                  <span className="rounded-xl bg-black/30 px-3.5 py-2.5 text-xs font-semibold text-white/95 backdrop-blur-sm">
-                    {featuredEvent.availableSeats} seats left
-                  </span>
-                </div>
               </>
             ) : (
               <>
-                <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-                  Discover concerts, comedy, sports &amp; live shows
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  Concerts, comedy, sports &amp; live shows
                 </h1>
-                <p className="text-sm text-white/85 sm:text-base">
-                  Hold seats atomically with Redis locks and confirm with PostgreSQL safety.
+                <p className="text-xs text-white/85 sm:text-sm">
+                  Hold seats in real time and book instantly.
                 </p>
               </>
             )}
           </div>
 
-          <div className="flex w-full max-w-md flex-col gap-2.5">
-            <div className="flex gap-2">
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search shows, artists, venues..."
-                className="w-full rounded-xl border border-white/25 bg-black/25 px-4 py-2.5 text-sm text-white placeholder-white/70 outline-none backdrop-blur-sm focus:border-white/60 focus:ring-2 focus:ring-white/25"
-              />
-              <button
-                type="button"
-                onClick={loadEvents}
-                disabled={loading}
-                className="shrink-0 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/25 disabled:opacity-60"
-              >
-                {loading ? "..." : "Refresh"}
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-xl bg-black/25 px-2 py-2 backdrop-blur-sm">
-                <p className="text-base font-bold">{events.length}</p>
-                <p className="text-white/75">Live Shows</p>
-              </div>
-              <div className="rounded-xl bg-black/25 px-2 py-2 backdrop-blur-sm">
-                <p className="text-base font-bold">{cities.length}</p>
-                <p className="text-white/75">Cities</p>
-              </div>
-              <div className="rounded-xl bg-black/25 px-2 py-2 backdrop-blur-sm">
-                <p className="text-base font-bold">
-                  {CATEGORY_LIST.filter((c) => categoryCounts[c] > 0).length}
-                </p>
-                <p className="text-white/75">Categories</p>
-              </div>
-            </div>
-          </div>
+          {featuredEvent && (
+            <Link
+              href={`/events/${featuredEvent.id}`}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow transition-colors hover:bg-rose-500"
+            >
+              Book tickets &middot; {formatPrice(featuredEvent.price)}
+            </Link>
+          )}
         </div>
       </section>
 
-      {/* Category Pills + City Selector */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Compact single-bar filter row: categories + search + city */}
+      <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedCategory("ALL")}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               selectedCategory === "ALL"
-                ? "bg-rose-600 text-white shadow-sm"
+                ? "bg-rose-600 text-white"
                 : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             }`}
           >
@@ -248,9 +211,9 @@ export default function HomePage() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 selectedCategory === cat
-                  ? "bg-rose-600 text-white shadow-sm"
+                  ? "bg-rose-600 text-white"
                   : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
@@ -259,15 +222,19 @@ export default function HomePage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="city-filter" className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            City:
-          </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search shows or venues..."
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-800 outline-none focus:border-rose-500 sm:w-52 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+          />
           <select
-            id="city-filter"
+            aria-label="Filter by city"
             value={selectedCity}
             onChange={(e) => setSelectedCity(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-rose-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-rose-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
           >
             <option value="ALL">All Cities</option>
             {cities.map((city) => (
@@ -276,6 +243,14 @@ export default function HomePage() {
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={loadEvents}
+            disabled={loading}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {loading ? "..." : "Refresh"}
+          </button>
         </div>
       </section>
 
@@ -287,24 +262,20 @@ export default function HomePage() {
       )}
 
       {loading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {[1, 2, 3, 4].map((item) => (
-            <div
-              key={item}
-              className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {[1, 2, 3, 4, 5].map((item) => (
+            <div key={item} className="space-y-2">
+              <div className="aspect-[2/3] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+            </div>
           ))}
         </div>
       ) : filteredEvents.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             {isFiltered ? "No shows match your filters" : "No events published yet"}
           </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {isFiltered
-              ? "Try switching categories, cities, or clearing your search."
-              : "Once an admin creates an event, it will appear here immediately."}
-          </p>
           {isFiltered && (
             <button
               type="button"
@@ -313,17 +284,17 @@ export default function HomePage() {
                 setSelectedCategory("ALL");
                 setSelectedCity("ALL");
               }}
-              className="mt-4 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+              className="mt-3 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500"
             >
               Reset filters
             </button>
           )}
         </div>
       ) : isFiltered ? (
-        <section className="space-y-4">
+        <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {selectedCategory === "ALL" ? "Matching Events" : CATEGORY_META[selectedCategory].pluralLabel}
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              {selectedCategory === "ALL" ? "Matching Shows" : CATEGORY_META[selectedCategory].pluralLabel}
               <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
                 ({filteredEvents.length})
               </span>
@@ -340,18 +311,18 @@ export default function HomePage() {
               Clear filters
             </button>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filteredEvents.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}
           </div>
         </section>
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-8">
           {groupedByCategory.map(({ category, items }) => (
-            <section key={category} className="space-y-4">
+            <section key={category} className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                   {CATEGORY_META[category].pluralLabel}
                 </h2>
                 <button
@@ -362,7 +333,7 @@ export default function HomePage() {
                   See all ({items.length}) &rsaquo;
                 </button>
               </div>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {items.map((event) => (
                   <EventCard key={event.id} event={event} />
                 ))}
