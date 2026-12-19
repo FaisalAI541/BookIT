@@ -17,6 +17,14 @@ export interface AuthResponse {
   user: UserResponse;
 }
 
+export type EventCategory =
+  | "CONCERT"
+  | "COMEDY"
+  | "SPORTS"
+  | "THEATRE"
+  | "TECH"
+  | "OTHER";
+
 export interface EventResponse {
   id: number;
   title: string;
@@ -26,6 +34,7 @@ export interface EventResponse {
   totalSeats: number;
   availableSeats: number;
   price: number;
+  category?: EventCategory | string;
   createdAt: string;
 }
 
@@ -36,6 +45,7 @@ export interface CreateEventRequest {
   eventDate: string;
   totalSeats: number;
   price: number;
+  category?: EventCategory;
 }
 
 export interface SeatHoldResponse {

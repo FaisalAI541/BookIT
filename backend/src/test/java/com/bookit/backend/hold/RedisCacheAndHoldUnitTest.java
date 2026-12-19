@@ -112,6 +112,7 @@ class RedisCacheAndHoldUnitTest {
                 100,
                 availableSeats,
                 new BigDecimal("499.00"),
+                "TECH",
                 LocalDateTime.of(2026, 12, 18, 12, 0)
         );
     }

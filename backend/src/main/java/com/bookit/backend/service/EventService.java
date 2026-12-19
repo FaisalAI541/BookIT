@@ -37,7 +37,8 @@ public class EventService {
                 request.venue(),
                 request.eventDate(),
                 request.totalSeats(),
-                request.price()
+                request.price(),
+                request.category()
         );
         Event saved = eventRepository.save(event);
         CacheInvalidation.evictEventAfterCommit(eventCache, saved.getId());
@@ -97,6 +98,7 @@ public class EventService {
                 event.totalSeats(),
                 effectiveAvailable,
                 event.price(),
+                event.category(),
                 event.createdAt()
         );
     }

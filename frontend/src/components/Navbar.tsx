@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { useAuth } from "./AuthProvider";
+
+const emptySubscribe = () => () => {};
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const showLoading = !hydrated || loading;
+  const activeUser = hydrated ? user : null;
 
   function handleLogout() {
     logout();
@@ -37,12 +43,12 @@ export function Navbar() {
             <Link href="/" className={navLinkClass("/")}>
               Events
             </Link>
-            {user && (
+            {activeUser && (
               <Link href="/bookings" className={navLinkClass("/bookings")}>
                 My Bookings
               </Link>
             )}
-            {user?.role === "ADMIN" && (
+            {activeUser?.role === "ADMIN" && (
               <Link href="/admin" className={navLinkClass("/admin")}>
                 Admin
               </Link>
@@ -51,15 +57,15 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {loading ? (
+          {showLoading ? (
             <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
-          ) : user ? (
+          ) : activeUser ? (
             <>
               <div className="hidden items-center gap-2 md:flex">
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                  {user.name}
+                  {activeUser.name}
                 </span>
-                {user.role === "ADMIN" && (
+                {activeUser.role === "ADMIN" && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                     Admin
                   </span>
@@ -97,12 +103,12 @@ export function Navbar() {
         <Link href="/" className={navLinkClass("/")}>
           Events
         </Link>
-        {user && (
+        {activeUser && (
           <Link href="/bookings" className={navLinkClass("/bookings")}>
             My Bookings
           </Link>
         )}
-        {user?.role === "ADMIN" && (
+        {activeUser?.role === "ADMIN" && (
           <Link href="/admin" className={navLinkClass("/admin")}>
             Admin
           </Link>

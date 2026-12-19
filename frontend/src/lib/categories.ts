@@ -1,0 +1,122 @@
+import type { EventCategory } from "./types";
+
+export interface CategoryMeta {
+  key: EventCategory;
+  label: string;
+  pluralLabel: string;
+  shortTag: string;
+  posterGradient: string;
+  accentGlow: string;
+  badgeClass: string;
+  tagline: string;
+}
+
+export const CATEGORY_LIST: EventCategory[] = [
+  "CONCERT",
+  "COMEDY",
+  "SPORTS",
+  "THEATRE",
+  "TECH",
+  "OTHER",
+];
+
+export const CATEGORY_META: Record<EventCategory, CategoryMeta> = {
+  CONCERT: {
+    key: "CONCERT",
+    label: "Concert",
+    pluralLabel: "Concerts & Music",
+    shortTag: "Music",
+    posterGradient: "from-rose-600 via-fuchsia-700 to-slate-950",
+    accentGlow: "bg-pink-400/30",
+    badgeClass: "bg-rose-500/20 text-rose-100 border-rose-300/30",
+    tagline: "LIVE MUSIC",
+  },
+  COMEDY: {
+    key: "COMEDY",
+    label: "Comedy",
+    pluralLabel: "Comedy Shows",
+    shortTag: "Comedy",
+    posterGradient: "from-amber-500 via-orange-600 to-slate-950",
+    accentGlow: "bg-yellow-300/30",
+    badgeClass: "bg-amber-500/20 text-amber-100 border-amber-300/30",
+    tagline: "STAND-UP",
+  },
+  SPORTS: {
+    key: "SPORTS",
+    label: "Sports",
+    pluralLabel: "Live Sports",
+    shortTag: "Sports",
+    posterGradient: "from-emerald-500 via-teal-700 to-slate-950",
+    accentGlow: "bg-emerald-300/30",
+    badgeClass: "bg-emerald-500/20 text-emerald-100 border-emerald-300/30",
+    tagline: "MATCHDAY",
+  },
+  THEATRE: {
+    key: "THEATRE",
+    label: "Theatre",
+    pluralLabel: "Theatre & Arts",
+    shortTag: "Theatre",
+    posterGradient: "from-purple-600 via-violet-800 to-slate-950",
+    accentGlow: "bg-purple-300/30",
+    badgeClass: "bg-purple-500/20 text-purple-100 border-purple-300/30",
+    tagline: "STAGE",
+  },
+  TECH: {
+    key: "TECH",
+    label: "Tech",
+    pluralLabel: "Tech & Workshops",
+    shortTag: "Tech",
+    posterGradient: "from-sky-500 via-indigo-700 to-slate-950",
+    accentGlow: "bg-cyan-300/30",
+    badgeClass: "bg-sky-500/20 text-sky-100 border-sky-300/30",
+    tagline: "SUMMIT",
+  },
+  OTHER: {
+    key: "OTHER",
+    label: "Event",
+    pluralLabel: "More Events",
+    shortTag: "Event",
+    posterGradient: "from-slate-600 via-slate-800 to-slate-950",
+    accentGlow: "bg-slate-300/25",
+    badgeClass: "bg-slate-500/20 text-slate-100 border-slate-300/30",
+    tagline: "LIVE EVENT",
+  },
+};
+
+export function normalizeCategory(value?: string | null): EventCategory {
+  if (!value) {
+    return "OTHER";
+  }
+  const upper = value.toUpperCase();
+  if (upper in CATEGORY_META) {
+    return upper as EventCategory;
+  }
+  return "OTHER";
+}
+
+export function getCategoryMeta(value?: string | null): CategoryMeta {
+  return CATEGORY_META[normalizeCategory(value)];
+}
+
+export function extractCity(venue: string): string {
+  const parts = venue.split(",");
+  if (parts.length > 1) {
+    const last = parts[parts.length - 1].trim();
+    if (last) {
+      return last;
+    }
+  }
+  return venue.trim();
+}
+
+export function getPosterMonogram(title: string): string {
+  const cleaned = title.replace(/[^A-Za-z0-9\s]/g, "").trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return "BI";
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
