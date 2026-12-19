@@ -39,6 +39,9 @@ package com.bookit.backend.model;
         @Column(nullable = false, precision = 10, scale = 2)
         private BigDecimal price;
 
+        @Column(nullable = false, columnDefinition = "varchar(40) default 'OTHER'")
+        private String category = "OTHER";
+
         @Column(nullable = false, updatable = false)
         private LocalDateTime createdAt;
 
@@ -52,6 +55,17 @@ package com.bookit.backend.model;
                 LocalDateTime eventDate,
                 Integer totalSeats,
                 BigDecimal price) {
+            this(title, description, venue, eventDate, totalSeats, price, "OTHER");
+        }
+
+        public Event(
+                String title,
+                String description,
+                String venue,
+                LocalDateTime eventDate,
+                Integer totalSeats,
+                BigDecimal price,
+                String category) {
             this.title = title;
             this.description = description;
             this.venue = venue;
@@ -59,6 +73,14 @@ package com.bookit.backend.model;
             this.totalSeats = totalSeats;
             this.availableSeats = totalSeats;
             this.price = price;
+            this.category = normalizeCategory(category);
+        }
+
+        private static String normalizeCategory(String value) {
+            if (value == null || value.isBlank()) {
+                return "OTHER";
+            }
+            return value.trim().toUpperCase();
         }
 
         @PrePersist
@@ -124,6 +146,14 @@ package com.bookit.backend.model;
 
         public void setPrice(BigDecimal price) {
             this.price = price;
+        }
+
+        public String getCategory() {
+            return category == null || category.isBlank() ? "OTHER" : category;
+        }
+
+        public void setCategory(String category) {
+            this.category = normalizeCategory(category);
         }
 
         public LocalDateTime getCreatedAt() {

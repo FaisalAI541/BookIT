@@ -13,6 +13,7 @@ package com.bookit.backend.dto;
             Integer totalSeats,
             Integer availableSeats,
             BigDecimal price,
+            String category,
             LocalDateTime createdAt
     ) {
         public static EventResponse from(Event event) {
@@ -25,6 +26,7 @@ package com.bookit.backend.dto;
                     event.getTotalSeats(),
                     event.getAvailableSeats(),
                     event.getPrice(),
+                    event.getCategory(),
                     event.getCreatedAt()
             );
         }

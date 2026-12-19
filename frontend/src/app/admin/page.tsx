@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, eventsApi } from "@/lib/api";
+import { CATEGORY_LIST, CATEGORY_META, getCategoryMeta } from "@/lib/categories";
 import { formatEventDate, formatPrice } from "@/lib/format";
-import type { EventResponse } from "@/lib/types";
+import type { EventCategory, EventResponse } from "@/lib/types";
 
 export default function AdminPage() {
   const { user, token, loading: authLoading } = useAuth();
@@ -22,6 +23,7 @@ export default function AdminPage() {
   const [eventDate, setEventDate] = useState("");
   const [totalSeats, setTotalSeats] = useState("100");
   const [price, setPrice] = useState("499");
+  const [category, setCategory] = useState<EventCategory>("CONCERT");
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -84,6 +86,7 @@ export default function AdminPage() {
           eventDate: normalizedDate,
           totalSeats: Number(totalSeats),
           price: Number(price),
+          category,
         },
         token
       );
@@ -94,6 +97,7 @@ export default function AdminPage() {
       setEventDate("");
       setTotalSeats("100");
       setPrice("499");
+      setCategory("CONCERT");
       setFeedback({ type: "success", text: `Created event "${created.title}".` });
     } catch (err) {
       setFeedback({
@@ -211,6 +215,24 @@ export default function AdminPage() {
           </div>
 
           <div>
+            <label htmlFor="category" className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+              Category
+            </label>
+            <select
+              id="category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as EventCategory)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900"
+            >
+              {CATEGORY_LIST.map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_META[cat].pluralLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
             <label htmlFor="venue" className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
               Venue
             </label>
@@ -322,12 +344,17 @@ export default function AdminPage() {
                   className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0">
-                    <Link
-                      href={`/events/${event.id}`}
-                      className="font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
-                    >
-                      {event.title}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/events/${event.id}`}
+                        className="font-semibold text-slate-900 hover:text-rose-600 dark:text-white dark:hover:text-rose-400"
+                      >
+                        {event.title}
+                      </Link>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {getCategoryMeta(event.category).label}
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {event.venue} &middot; {formatEventDate(event.eventDate)}
                     </p>

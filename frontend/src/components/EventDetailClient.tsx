@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
+import { getCategoryMeta, getPosterMonogram } from "@/lib/categories";
 import { formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse, SeatHoldResponse } from "@/lib/types";
 
@@ -210,11 +211,13 @@ export function EventDetailClient() {
       : 0;
   const activeSeatCount = hold ? hold.seats : selectedSeats;
   const totalEstimate = event.price * activeSeatCount;
+  const meta = getCategoryMeta(event.category);
+  const monogram = getPosterMonogram(event.title);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Link href="/" className="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+        <Link href="/" className="text-sm font-medium text-rose-600 hover:underline dark:text-rose-400">
           &larr; Back to events
         </Link>
         <button
@@ -227,58 +230,80 @@ export function EventDetailClient() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-              {formatEventDate(event.eventDate)}
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+          <div
+            className={`relative overflow-hidden bg-gradient-to-br px-6 py-8 text-white sm:px-8 sm:py-10 ${meta.posterGradient}`}
+          >
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full blur-3xl ${meta.accentGlow}`}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-4 right-5 select-none text-8xl font-black tracking-tighter text-white/10"
+            >
+              {monogram}
             </span>
-            {past ? (
-              <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                Past event
-              </span>
-            ) : soldOut ? (
-              <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                Sold out
-              </span>
-            ) : (
-              <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                Open for booking
-              </span>
-            )}
-          </div>
 
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {event.title}
-            </h1>
-            <p className="mt-2 text-base font-medium text-slate-500 dark:text-slate-400">
-              Venue: {event.venue}
-            </p>
-          </div>
-
-          <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              About this event
-            </h2>
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {event.description || "No description provided."}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
-            <div className="mb-2 flex items-center justify-between text-sm font-medium">
-              <span className="text-slate-700 dark:text-slate-200">Live Seat Availability</span>
-              <span className="text-slate-900 dark:text-white">
-                {event.availableSeats} / {event.totalSeats} left
+            <div className="relative z-10 flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm ${meta.badgeClass}`}
+              >
+                {meta.tagline}
               </span>
+              <span className="rounded-full bg-black/35 px-3 py-1 text-xs font-semibold text-white/95 backdrop-blur-sm">
+                {formatEventDate(event.eventDate)}
+              </span>
+              {past ? (
+                <span className="rounded-full bg-black/50 px-3 py-1 text-xs font-semibold text-slate-200">
+                  Past event
+                </span>
+              ) : soldOut ? (
+                <span className="rounded-full bg-rose-600 px-3 py-1 text-xs font-semibold text-white">
+                  Sold out
+                </span>
+              ) : (
+                <span className="rounded-full bg-emerald-500/90 px-3 py-1 text-xs font-semibold text-white">
+                  Open for booking
+                </span>
+              )}
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  past || soldOut ? "bg-slate-400" : percentAvailable <= 25 ? "bg-amber-500" : "bg-indigo-600"
-                }`}
-                style={{ width: `${percentAvailable}%` }}
-              />
+
+            <div className="relative z-10 mt-5">
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                {event.title}
+              </h1>
+              <p className="mt-2 text-sm font-medium text-white/85 sm:text-base">
+                {event.venue}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-6 p-6 sm:p-8">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                About this show
+              </h2>
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                {event.description || "No description provided."}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
+              <div className="mb-2 flex items-center justify-between text-sm font-medium">
+                <span className="text-slate-700 dark:text-slate-200">Live Seat Availability</span>
+                <span className="text-slate-900 dark:text-white">
+                  {event.availableSeats} / {event.totalSeats} left
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    past || soldOut ? "bg-slate-400" : percentAvailable <= 25 ? "bg-amber-500" : "bg-rose-600"
+                  }`}
+                  style={{ width: `${percentAvailable}%` }}
+                />
+              </div>
             </div>
           </div>
         </div>
