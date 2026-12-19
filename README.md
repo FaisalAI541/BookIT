@@ -9,10 +9,8 @@ A real-time event ticketing and seat-booking platform built step by step with **
 ### Currently Implemented
 - **Backend:** Java 21, Spring Boot 4.2.0, Spring Web MVC, Spring Security + JWT (`jjwt`), Spring Data JPA, Spring Data Redis, Spring Kafka, Jakarta Validation
 - **Database, Cache & Streaming:** PostgreSQL 16, Redis 7 (event caching & atomic temporary seat holds), Apache Kafka 3.9 (KRaft mode, async booking event producer & consumer)
+- **Frontend:** Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4
 - **Infrastructure:** Docker & Docker Compose
-
-### Planned
-- **Frontend:** Next.js, React, TypeScript
 
 ---
 
@@ -23,6 +21,28 @@ BookIt/
 ├── docker-compose.yml       # Local PostgreSQL, Redis & Kafka containers
 ├── docs/
 │   └── AUTH_README.md       # Detailed Spring Security + JWT walkthrough
+├── frontend/                # Next.js + React + TypeScript + Tailwind CSS UI
+│   ├── .env.local.example
+│   └── src/
+│       ├── app/
+│       │   ├── admin/page.tsx
+│       │   ├── bookings/page.tsx
+│       │   ├── events/[id]/page.tsx
+│       │   ├── login/page.tsx
+│       │   ├── register/page.tsx
+│       │   ├── globals.css
+│       │   ├── layout.tsx
+│       │   └── page.tsx
+│       ├── components/
+│       │   ├── AuthProvider.tsx
+│       │   ├── EventCard.tsx
+│       │   ├── EventDetailClient.tsx
+│       │   ├── LoginForm.tsx
+│       │   └── Navbar.tsx
+│       └── lib/
+│           ├── api.ts
+│           ├── format.ts
+│           └── types.ts
 ├── .gitignore
 └── backend/                 # Spring Boot REST API
     ├── pom.xml
@@ -120,6 +140,18 @@ cd backend
 
 The API starts on `http://localhost:8080`.
 
+### 3. Run the Next.js Frontend
+From `frontend/`:
+
+```zsh
+cd frontend
+cp .env.local.example .env.local
+npm install
+npm run dev
+```
+
+The web app starts on `http://localhost:3000`.
+
 ---
 
 ## API Endpoints
@@ -199,4 +231,4 @@ The API starts on `http://localhost:8080`.
 - [x] Booking flow & PostgreSQL transaction safety
 - [x] Redis caching & temporary seat locks
 - [x] Kafka booking event producer & consumer
-- [ ] Next.js + React + TypeScript frontend
+- [x] Next.js + React + TypeScript frontend

@@ -1,0 +1,169 @@
+import type {
+  AuthResponse,
+  BookingResponse,
+  CreateBookingRequest,
+  CreateEventRequest,
+  EventResponse,
+  SeatHoldResponse,
+  UserResponse,
+} from "./types";
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:8080";
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+interface RequestOptions extends Omit<RequestInit, "body"> {
+  token?: string | null;
+  body?: unknown;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { token, body, headers, ...rest } = options;
+  const mergedHeaders = new Headers(headers);
+
+  if (body !== undefined && !mergedHeaders.has("Content-Type")) {
+    mergedHeaders.set("Content-Type", "application/json");
+  }
+  if (token) {
+    mergedHeaders.set("Authorization", `Bearer ${token}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      headers: mergedHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "Cannot reach the BookIt backend API. Is it running on port 8080?");
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = text;
+    }
+  }
+
+  if (!response.ok) {
+    const message = extractErrorMessage(parsed, response.statusText || "Request failed");
+    throw new ApiError(response.status, message);
+  }
+
+  return parsed as T;
+}
+
+function extractErrorMessage(payload: unknown, fallback: string): string {
+  if (typeof payload === "object" && payload !== null) {
+    const record = payload as Record<string, unknown>;
+    if (typeof record.message === "string" && record.message.trim()) {
+      return record.message;
+    }
+    if (typeof record.error === "string" && record.error.trim()) {
+      return record.error;
+    }
+  }
+  if (typeof payload === "string" && payload.trim()) {
+    return payload;
+  }
+  return fallback;
+}
+
+export const authApi = {
+  register(payload: { name: string; email: string; password: string }) {
+    return request<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: payload,
+    });
+  },
+  login(payload: { email: string; password: string }) {
+    return request<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: payload,
+    });
+  },
+  me(token: string) {
+    return request<UserResponse>("/api/auth/me", { token });
+  },
+};
+
+export const eventsApi = {
+  list() {
+    return request<EventResponse[]>("/api/events");
+  },
+  getById(id: number | string) {
+    return request<EventResponse>(`/api/events/${id}`);
+  },
+  create(payload: CreateEventRequest, token: string) {
+    return request<EventResponse>("/api/events", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+  delete(id: number, token: string) {
+    return request<void>(`/api/events/${id}`, {
+      method: "DELETE",
+      token,
+    });
+  },
+};
+
+export const holdsApi = {
+  create(payload: { eventId: number; seats: number }, token: string) {
+    return request<SeatHoldResponse>("/api/holds", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+  get(holdId: string, token: string) {
+    return request<SeatHoldResponse>(`/api/holds/${encodeURIComponent(holdId)}`, { token });
+  },
+  release(holdId: string, token: string) {
+    return request<void>(`/api/holds/${encodeURIComponent(holdId)}`, {
+      method: "DELETE",
+      token,
+    });
+  },
+};
+
+export const bookingsApi = {
+  create(payload: CreateBookingRequest, token: string) {
+    return request<BookingResponse>("/api/bookings", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+  myBookings(token: string) {
+    return request<BookingResponse[]>("/api/bookings/me", { token });
+  },
+  getById(id: number, token: string) {
+    return request<BookingResponse>(`/api/bookings/${id}`, { token });
+  },
+  cancel(id: number, token: string) {
+    return request<BookingResponse>(`/api/bookings/${id}/cancel`, {
+      method: "POST",
+      token,
+    });
+  },
+};
