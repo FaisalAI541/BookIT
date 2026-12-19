@@ -339,22 +339,10 @@ export function Catalog({ live }: { live: React.ReactNode }) {
         <div className="space-y-8">
           {groupedByCategory.map(({ category, items }) => (
             <section key={category} className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                  {CATEGORY_META[category].pluralLabel}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateFilters({ category });
-                    window.scrollTo(0, 0);
-                  }}
-                  className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
-                >
-                  See all ({items.length}) &rsaquo;
-                </button>
-              </div>
-              <div className="grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-4 overflow-x-auto py-1 sm:auto-cols-[30%] lg:grid-flow-row lg:grid-cols-5 lg:overflow-visible [&>article]:snap-start">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                {CATEGORY_META[category].pluralLabel}
+              </h2>
+              <div className="grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-4 overflow-x-auto py-1 sm:auto-cols-[30%] lg:grid-flow-row lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] lg:overflow-visible [&>article]:snap-start">
                 {items.map((event) => (
                   <EventCard key={event.id} event={event} catalogQuery={catalogQuery} />
                 ))}

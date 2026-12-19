@@ -121,8 +121,35 @@ export function getPosterMonogram(title: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+const seededPosters = new Map<string, string>([
+  ["arijit singh live in concert", "/images/concert-arena.webp"],
+  ["coldplay: music of the spheres", "/images/events/coldplay.webp"],
+  ["prateek kuhad — silhouettes tour", "/images/concert-indie.webp"],
+  ["diljit dosanjh — dil-luminati", "/images/events/diljit.webp"],
+  ["anuv jain — acoustic evenings", "/images/events/anuv.webp"],
+  ["zakir khan — papa yaar live", "/images/comedy-standup.webp"],
+  ["samay raina unfiltered", "/images/events/samay.webp"],
+  ["abhishek upmanyu — toxic", "/images/events/upmanyu.webp"],
+  ["kenny sebastian — professor of tomfoolery", "/images/events/kenny.webp"],
+  ["anubhav singh bassi — kisi ko batana mat", "/images/events/bassi.webp"],
+  ["rcb vs csk — t20 derby", "/images/sports-cricket.webp"],
+  ["mumbai indians vs kkr", "/images/events/mumbai-kkr.webp"],
+  ["sunrisers vs delhi capitals", "/images/events/sunrisers-delhi.webp"],
+  ["pro kabaddi — bengaluru bulls home leg", "/images/events/kabaddi.webp"],
+  ["mughal-e-azam: the musical", "/images/events/mughal.webp"],
+  ["hamilton — touring showcase", "/images/events/hamilton.webp"],
+  ["the phantom of the opera — gala", "/images/theatre-musical.webp"],
+  ["mahabharata: an epic retelling", "/images/events/mahabharata.webp"],
+  ["spring boot & microservices live", "/images/events/spring-boot.webp"],
+  ["kafka & distributed systems summit", "/images/events/kafka.webp"],
+  ["ai builders night & demo day", "/images/tech-summit.webp"],
+  ["cloud native & kubernetes con", "/images/events/kubernetes.webp"],
+]);
+
 export function getEventPosterImage(title: string, category?: string | null): string {
-  const lower = title.toLowerCase();
+  const lower = title.trim().toLowerCase();
+  const poster = seededPosters.get(lower);
+  if (poster) return poster;
   const normalized = normalizeCategory(category);
 
   if (normalized === "CONCERT") {
