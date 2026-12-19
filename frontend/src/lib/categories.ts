@@ -120,3 +120,28 @@ export function getPosterMonogram(title: string): string {
   }
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
+
+export function getEventPosterImage(title: string, category?: string | null): string {
+  const lower = title.toLowerCase();
+  const normalized = normalizeCategory(category);
+
+  if (normalized === "CONCERT") {
+    if (lower.includes("prateek") || lower.includes("anuv") || lower.includes("acoustic")) {
+      return "/images/concert-indie.jpg";
+    }
+    return "/images/concert-arena.jpg";
+  }
+  if (normalized === "COMEDY") {
+    return "/images/comedy-standup.jpg";
+  }
+  if (normalized === "SPORTS") {
+    return "/images/sports-cricket.jpg";
+  }
+  if (normalized === "THEATRE") {
+    return "/images/theatre-musical.jpg";
+  }
+  if (normalized === "TECH") {
+    return "/images/tech-summit.jpg";
+  }
+  return "/images/concert-arena.jpg";
+}

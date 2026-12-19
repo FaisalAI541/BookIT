@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
-import { getCategoryMeta, getPosterMonogram } from "@/lib/categories";
+import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
 import { formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse, SeatHoldResponse } from "@/lib/types";
 
@@ -212,7 +212,7 @@ export function EventDetailClient() {
   const activeSeatCount = hold ? hold.seats : selectedSeats;
   const totalEstimate = event.price * activeSeatCount;
   const meta = getCategoryMeta(event.category);
-  const monogram = getPosterMonogram(event.title);
+  const posterSrc = getEventPosterImage(event.title, event.category);
 
   return (
     <div className="space-y-6">
@@ -231,19 +231,17 @@ export function EventDetailClient() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
-          <div
-            className={`relative overflow-hidden bg-gradient-to-br px-6 py-8 text-white sm:px-8 sm:py-10 ${meta.posterGradient}`}
-          >
+          <div className="relative overflow-hidden bg-slate-900 px-6 py-8 text-white sm:px-8 sm:py-10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={posterSrc}
+              alt={event.title}
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+            />
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full blur-3xl ${meta.accentGlow}`}
+              className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/30"
             />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-4 right-5 select-none text-8xl font-black tracking-tighter text-white/10"
-            >
-              {monogram}
-            </span>
 
             <div className="relative z-10 flex flex-wrap items-center gap-2">
               <span
