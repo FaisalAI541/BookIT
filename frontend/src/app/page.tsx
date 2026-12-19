@@ -236,6 +236,12 @@ function Catalog() {
       )}
 
       <section aria-label="Find events" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold">Browse events</h2>
+          <Link href="/community" className="text-sm font-semibold text-rose-700 hover:underline dark:text-rose-300">
+            Community tech events →
+          </Link>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="search"
