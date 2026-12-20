@@ -5,7 +5,7 @@ import { extractCity, getCategoryMeta, getEventPosterImage } from "@/lib/categor
 import { formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse } from "@/lib/types";
 
-export function EventCard({ event, catalogQuery }: { event: EventResponse; catalogQuery: string }) {
+export function EventCard({ event, catalogQuery, bookmark }: { bookmark?: number; event: EventResponse; catalogQuery: string }) {
   const past = isPastDate(event.eventDate);
   const soldOut = !past && event.availableSeats <= 0;
   const percentAvailable =
@@ -19,7 +19,7 @@ export function EventCard({ event, catalogQuery }: { event: EventResponse; catal
 
   return (
     <article className="show-card relative min-w-0">
-      <Link href={{ pathname: `/events/${event.id}`, query: catalogQuery ? { browse: catalogQuery } : {} }} className="group flex flex-col">
+      <Link href={{ pathname: `/${event.screening ? "movies" : "events"}/${event.id}`, query: catalogQuery ? { browse: catalogQuery } : {} }} className="group flex flex-col">
         {/* Sleek 4:5 BookMyShow-style poster image */}
         <div className="relative aspect-[4/5] w-full overflow-hidden rounded-t-2xl bg-slate-900 shadow-sm ring-1 ring-slate-200/70 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md dark:ring-slate-800">
           <Image unoptimized
@@ -54,7 +54,7 @@ export function EventCard({ event, catalogQuery }: { event: EventResponse; catal
 
           {/* Date strip pinned inside bottom of poster */}
           <div className="absolute inset-x-2.5 bottom-2 flex items-center justify-between gap-2 text-[11px] font-medium text-white/95">
-            <span className="leading-snug">{formatEventDate(event.eventDate)}</span>
+            <span className="leading-snug">{event.screening ? "See cinemas & showtimes" : formatEventDate(event.eventDate)}</span>
           </div>
         </div>
 
@@ -67,11 +67,11 @@ export function EventCard({ event, catalogQuery }: { event: EventResponse; catal
             {meta.label} &middot; {city}
           </p>
           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-            {formatPrice(event.price)}
+            {event.screening && "From "}{formatPrice(event.price)}
           </p>
         </div>
       </Link>
-      <SaveButton id={event.id} title={event.title} />
+      <SaveButton id={bookmark ?? event.id} title={event.title} />
     </article>
   );
 }

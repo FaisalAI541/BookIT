@@ -26,6 +26,15 @@ export type EventCategory =
   | "TECH"
   | "OTHER";
 
+export interface Screening {
+  releaseKey: string;
+  language: string;
+  projection: string;
+  auditorium: string;
+  starring?: string;
+  trailer?: string;
+}
+
 export interface EventResponse {
   id: number;
   title: string;
@@ -36,6 +45,7 @@ export interface EventResponse {
   availableSeats: number;
   price: number;
   category?: EventCategory | string;
+  screening?: Screening | null;
   createdAt: string;
 }
 
@@ -47,6 +57,7 @@ export interface CreateEventRequest {
   totalSeats: number;
   price: number;
   category?: EventCategory;
+  screening?: Screening;
 }
 
 export interface SeatMap {

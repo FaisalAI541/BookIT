@@ -287,6 +287,10 @@ export function EventDetailClient() {
         </button>
       </div>}
 
+      {event.screening && <div className="filter-panel flex flex-wrap justify-between gap-2 font-semibold">
+        <span>{event.screening.language} · {event.screening.projection} · {event.screening.auditorium}</span>
+        {!hold && <Link className="text-rose-600 underline" href={{pathname: "/movies/" + event.id, query: browse ? {browse} : {}}}>Change showtime</Link>}
+      </div>}
       <div className={immersive ? "" : "grid gap-6 lg:grid-cols-3"}>
         <div className={immersive ? "bg-white dark:bg-slate-900" : "min-w-0 rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900"}>
           {immersive ? (
@@ -357,6 +361,7 @@ export function EventDetailClient() {
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                 {event.description || "No description provided."}
               </p>
+              <a className="text-sm underline" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(event.venue)} target="_blank" rel="noreferrer">Directions to {event.venue} ↗</a>
             </div>
 
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
@@ -537,6 +542,7 @@ export function EventDetailClient() {
         {immersive && <details className="mx-auto max-w-2xl px-5 pb-12 text-sm">
           <summary className="cursor-pointer font-semibold">Event details · {available} tickets left</summary>
           <p className="mt-2 whitespace-pre-line">{event.description}</p>
+              <a className="text-sm underline" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(event.venue)} target="_blank" rel="noreferrer">Directions to {event.venue} ↗</a>
           <button type="button" onClick={loadEvent} className="mt-3 underline">Refresh availability</button>
         </details>}
       </div>

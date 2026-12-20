@@ -2,7 +2,7 @@
 
 import { useTheme } from "next-themes";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useAuth } from "./AuthProvider";
 
@@ -10,6 +10,8 @@ const emptySubscribe = () => () => {};
 
 export function Navbar() {
   const pathname = usePathname();
+  const category = useSearchParams().get("category");
+  const movies = pathname.startsWith("/movies/") || (pathname === "/" && category === "MOVIE");
   const {theme, setTheme} = useTheme();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
@@ -23,7 +25,7 @@ export function Navbar() {
   }
 
   const navLinkClass = (href: string) => {
-    const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+    const active = href === "/?category=MOVIE" ? movies : href === "/" ? pathname === "/" && !movies : pathname.startsWith(href);
     return `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
       active
         ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
@@ -45,6 +47,7 @@ export function Navbar() {
             <Link href="/" className={navLinkClass("/")}>
               Events
             </Link>
+            <Link href="/?category=MOVIE" className={navLinkClass("/?category=MOVIE")}>Movies</Link>
             <Link href="/community" className={navLinkClass("/community")}>Community</Link>
             {activeUser && (
               <Link href="/bookings" className={navLinkClass("/bookings")}>
@@ -109,6 +112,7 @@ export function Navbar() {
         <Link href="/" className={navLinkClass("/")}>
           Events
         </Link>
+        <Link href="/?category=MOVIE" className={navLinkClass("/?category=MOVIE")}>Movies</Link>
         <Link href="/community" className={navLinkClass("/community")}>Community</Link>
         {activeUser && (
           <Link href="/bookings" className={navLinkClass("/bookings")}>
