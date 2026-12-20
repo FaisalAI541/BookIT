@@ -48,8 +48,9 @@ export function EventDetailClient() {
       setMap(layout);
       setRefreshFailed(false);
       setEvent(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load event");
+    } catch {
+      // A refresh failure must not hide the active hold or enable stale checkout.
+      setRefreshFailed(true);
     } finally {
       setLoading(false);
     }
@@ -190,12 +191,17 @@ export function EventDetailClient() {
       setActionMessage({ type: "success", text: "Ticket hold released." });
       await loadEvent();
     } catch (err) {
-      setHold(null);
-      setActionMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : "Could not release hold",
-      });
-      await loadEvent();
+      if (err instanceof ApiError && err.status === 404) {
+        setHold(null);
+        setRemainingMs(0);
+        setActionMessage({ type: "error", text: "This hold is no longer active." });
+        await loadEvent();
+      } else {
+        setActionMessage({
+          type: "error",
+          text: "Could not verify the release. Retry releasing your tickets before the timer expires.",
+        });
+      }
     } finally {
       setSubmitting(false);
     }
