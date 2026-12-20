@@ -15,6 +15,7 @@ export const CATEGORY_LIST: EventCategory[] = [
   "CONCERT",
   "COMEDY",
   "SPORTS",
+  "MOVIE",
   "THEATRE",
   "TECH",
   "OTHER",
@@ -50,6 +51,16 @@ export const CATEGORY_META: Record<EventCategory, CategoryMeta> = {
     accentGlow: "bg-emerald-300/30",
     badgeClass: "bg-emerald-500/20 text-emerald-100 border-emerald-300/30",
     tagline: "MATCHDAY",
+  },
+  MOVIE: {
+    key: "MOVIE",
+    label: "Movie",
+    pluralLabel: "Movies",
+    shortTag: "Movies",
+    posterGradient: "from-red-600 via-rose-800 to-slate-950",
+    accentGlow: "bg-rose-400/30",
+    badgeClass: "bg-red-500/20 text-red-100 border-red-300/30",
+    tagline: "CINEMA",
   },
   THEATRE: {
     key: "THEATRE",
@@ -164,7 +175,7 @@ export function getEventPosterImage(title: string, category?: string | null): st
   if (normalized === "SPORTS") {
     return "/images/sports-cricket.webp";
   }
-  if (normalized === "THEATRE") {
+  if (normalized === "THEATRE" || normalized === "MOVIE") {
     return "/images/theatre-musical.webp";
   }
   if (normalized === "TECH") {

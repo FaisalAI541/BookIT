@@ -133,6 +133,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
       CONCERT: 0,
       COMEDY: 0,
       SPORTS: 0,
+      MOVIE: 0,
       THEATRE: 0,
       TECH: 0,
       OTHER: 0,

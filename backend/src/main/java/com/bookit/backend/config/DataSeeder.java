@@ -1,6 +1,10 @@
 package com.bookit.backend.config;
 
 import com.bookit.backend.cache.EventCache;
+import com.bookit.backend.hold.SeatHoldStore;
+import com.bookit.backend.repository.BookingRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.repository.EventRepository;
 import java.math.BigDecimal;
@@ -22,7 +26,18 @@ public class DataSeeder implements ApplicationRunner {
     private final EventRepository eventRepository;
     private final EventCache eventCache;
 
-    public DataSeeder(EventRepository eventRepository, EventCache eventCache) {
+    private final BookingRepository bookings;
+    private final SeatHoldStore holds;
+    private final TransactionTemplate transactions;
+    private final boolean expandSamples;
+
+    public DataSeeder(EventRepository eventRepository, EventCache eventCache,
+                      BookingRepository bookings, SeatHoldStore holds, TransactionTemplate transactions,
+                      @Value("${app.seed.expand-samples:false}") boolean expandSamples) {
+        this.bookings = bookings;
+        this.holds = holds;
+        this.transactions = transactions;
+        this.expandSamples = expandSamples;
         this.eventRepository = eventRepository;
         this.eventCache = eventCache;
     }
@@ -50,21 +65,21 @@ public class DataSeeder implements ApplicationRunner {
                         "World tour stadium spectacle featuring LED wristbands, fireworks, and iconic anthems from across two decades.",
                         "DY Patil Stadium, Mumbai",
                         base.plusDays(11),
-                        800, 120, new BigDecimal("4999.00"), "CONCERT"
+                        40000, 6000, new BigDecimal("4999.00"), "CONCERT"
                 ),
                 new SeedEvent(
                         "Prateek Kuhad — Silhouettes Tour",
                         "Intimate indie-pop night blending acoustic favorites and new arrangements from the Silhouettes album.",
                         "Jawaharlal Nehru Stadium, Delhi",
                         base.plusDays(15),
-                        300, 210, new BigDecimal("1799.00"), "CONCERT"
+                        36000, 25200, new BigDecimal("1799.00"), "CONCERT"
                 ),
                 new SeedEvent(
                         "Diljit Dosanjh — Dil-Luminati",
                         "High-octane arena night featuring chart-topping Punjabi hits, live dhol ensembles, and dazzling visuals.",
                         "Indira Gandhi Arena, Delhi",
                         base.plusDays(21),
-                        700, 88, new BigDecimal("3499.00"), "CONCERT"
+                        12000, 1520, new BigDecimal("3499.00"), "CONCERT"
                 ),
                 new SeedEvent(
                         "Anuv Jain — Acoustic Evenings",
@@ -115,28 +130,28 @@ public class DataSeeder implements ApplicationRunner {
                         "Electric floodlit rivalry clash with live DJ sets, fan zones, and unforgettable last-over drama.",
                         "M. Chinnaswamy Stadium, Bengaluru",
                         base.plusDays(9).withHour(19).withMinute(30),
-                        600, 72, new BigDecimal("1999.00"), "SPORTS"
+                        36000, 4320, new BigDecimal("1999.00"), "SPORTS"
                 ),
                 new SeedEvent(
                         "Mumbai Indians vs KKR",
                         "Prime-time T20 showdown by the bay featuring top international stars and roaring stadium energy.",
                         "Wankhede Stadium, Mumbai",
                         base.plusDays(13).withHour(19).withMinute(30),
-                        500, 310, new BigDecimal("1599.00"), "SPORTS"
+                        32000, 19840, new BigDecimal("1599.00"), "SPORTS"
                 ),
                 new SeedEvent(
                         "Sunrisers vs Delhi Capitals",
                         "High-scoring evening clash under bright stadium lights with big sixes and electric crowd chants.",
                         "Rajiv Gandhi Stadium, Hyderabad",
                         base.plusDays(17).withHour(19).withMinute(30),
-                        450, 260, new BigDecimal("1299.00"), "SPORTS"
+                        40000, 23120, new BigDecimal("1299.00"), "SPORTS"
                 ),
                 new SeedEvent(
                         "Pro Kabaddi — Bengaluru Bulls Home Leg",
                         "Fast-paced indoor arena thriller packed with super raids, tackles, and non-stop crowd energy.",
                         "Kanteerava Indoor Stadium, Bengaluru",
                         base.plusDays(20).withHour(20),
-                        300, 180, new BigDecimal("699.00"), "SPORTS"
+                        8000, 4800, new BigDecimal("699.00"), "SPORTS"
                 ),
                 // Theatre (4)
                 new SeedEvent(
@@ -198,6 +213,27 @@ public class DataSeeder implements ApplicationRunner {
                 )
         );
 
+        // Modeled demo allocations only. Normal startup never resizes existing records.
+        if (expandSamples) {
+            for (SeedEvent item : catalog) {
+                if (item.totalSeats() < 8000) continue;
+                for (Event sample : eventRepository.findAllByTitle(item.title())) {
+                    Boolean expanded = transactions.execute(status -> {
+                        Event current = eventRepository.findByIdForUpdate(sample.getId()).orElseThrow();
+                        if (!isOriginalSample(current, item) || bookings.existsByEventId(current.getId())
+                                || holds.getActiveHeldSeats(current.getId()) > 0) return false;
+                        current.setTotalSeats(item.totalSeats());
+                        current.setAvailableSeats(item.availableSeats());
+                        return true;
+                    });
+                    if (Boolean.TRUE.equals(expanded)) {
+                        eventCache.evictEvent(sample.getId());
+                        log.info("Expanded sample event {} to {} tickets", sample.getId(), item.totalSeats());
+                    }
+                }
+            }
+        }
+
         int inserted = 0;
         for (SeedEvent item : catalog) {
             if (!eventRepository.existsByTitle(item.title())) {
@@ -220,6 +256,23 @@ public class DataSeeder implements ApplicationRunner {
             eventCache.evictAll();
             log.info("Seeded {} sample BookIt events across concerts, comedy, sports, theatre, and tech", inserted);
         }
+    }
+
+    private boolean isOriginalSample(Event current, SeedEvent item) {
+        if (!item.title().equals(current.getTitle()) || !item.venue().equals(current.getVenue())
+                || !item.description().equals(current.getDescription()) || !item.category().equals(current.getCategory())
+                || item.price().compareTo(current.getPrice()) != 0) return false;
+        String counts = current.getTotalSeats() + "/" + current.getAvailableSeats();
+        return switch (item.title()) {
+            case "Coldplay: Music of the Spheres" -> counts.equals("800/120");
+            case "Prateek Kuhad — Silhouettes Tour" -> counts.equals("300/210");
+            case "Diljit Dosanjh — Dil-Luminati" -> counts.equals("700/88");
+            case "RCB vs CSK — T20 Derby" -> counts.equals("600/72");
+            case "Mumbai Indians vs KKR" -> counts.equals("500/310");
+            case "Sunrisers vs Delhi Capitals" -> counts.equals("450/260");
+            case "Pro Kabaddi — Bengaluru Bulls Home Leg" -> counts.equals("300/180");
+            default -> false;
+        };
     }
 
     private record SeedEvent(

@@ -21,6 +21,7 @@ export type EventCategory =
   | "CONCERT"
   | "COMEDY"
   | "SPORTS"
+  | "MOVIE"
   | "THEATRE"
   | "TECH"
   | "OTHER";
