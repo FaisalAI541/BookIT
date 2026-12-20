@@ -46,6 +46,13 @@ package com.bookit.backend.model;
         @Column(nullable = false, updatable = false)
         private LocalDateTime createdAt;
 
+        @jakarta.persistence.Embedded
+        private Screening screening;
+
+        public Screening getScreening() { return screening; }
+
+        public void setScreening(Screening screening) { this.screening = screening; }
+
         protected Event() {
         }
 

@@ -40,6 +40,12 @@ public class EventService {
                 request.price(),
                 request.category()
         );
+        if (request.screening() != null) {
+            if (!"MOVIE".equals(event.getCategory())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only movies can have screening details");
+            }
+            event.setScreening(request.screening());
+        }
         Event saved = eventRepository.save(event);
         CacheInvalidation.evictEventAfterCommit(eventCache, saved.getId());
         return EventResponse.from(saved);
@@ -99,7 +105,8 @@ public class EventService {
                 effectiveAvailable,
                 event.price(),
                 event.category(),
-                event.createdAt()
+                event.createdAt(),
+                event.screening()
         );
     }
 }
