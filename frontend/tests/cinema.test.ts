@@ -33,3 +33,12 @@ test("nearby search falls back to manual choice outside covered cities", () => {
   assert.equal(nearbyCity(["Bengaluru", "Mumbai"],12.97,77.6), "Bengaluru");
   assert.equal(nearbyCity(["Mumbai"],12.97,77.6), "");
 });
+
+test("starting price is available on the city and date opened by the movie card", () => {
+  const later = {...open, id: 5, eventDate: "2030-01-01T20:00", price: 250};
+  const elsewhere = {...later, id: 6, venue: "Arcade, Mumbai", price: 120};
+  const tomorrow = {...later, id: 7, eventDate: "2030-01-02T16:00", price: 110};
+  const [card] = catalogCards([sold, open, elsewhere, tomorrow, later], now);
+  assert.equal(card.id, open.id);
+  assert.equal(card.price, later.price);
+});

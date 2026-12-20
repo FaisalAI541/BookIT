@@ -29,7 +29,11 @@ export function catalogCards(events: EventResponse[], now: number) {
     const open = future.filter(show => show.availableSeats > 0);
     const options = open.length ? open : future.length ? future : group;
     const first = options.reduce((a,b) => a.eventDate < b.eventDate ? a : b);
-    return { ...first, price: Math.min(...options.map(show => show.price)) };
+    // Quote a fare visible on the city and date the card actually opens.
+    const day = first.eventDate.slice(0, 10);
+    const city = extractCity(first.venue);
+    const local = options.filter(show => show.eventDate.startsWith(day) && extractCity(show.venue) === city);
+    return { ...first, price: Math.min(...local.map(show => show.price)) };
   });
 }
 

@@ -22,12 +22,17 @@ export function MovieSchedule() {
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
+    let pending = false;
     async function refresh() {
+      if (pending) return;
+      pending = true;
       try {
         const data = await eventsApi.list();
         if (active) { setNow(Date.now()); setEvents(data); setError(false); }
       } catch {
         if (active) setError(true);
+      } finally {
+        pending = false;
       }
     }
     refresh();

@@ -14,4 +14,8 @@ public record Screening(
         @NotBlank @Size(max = 60) String auditorium,
         @Size(max = 255) String starring,
         @Pattern(regexp = "https://(www[.])?(youtube[.]com/watch[?]v=|youtu[.]be/)[a-zA-Z0-9_-]{11}") String trailer
-) {}
+) {
+    public Screening {
+        if (auditorium != null) auditorium = auditorium.trim();
+    }
+}

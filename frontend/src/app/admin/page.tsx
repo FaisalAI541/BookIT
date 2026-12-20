@@ -259,7 +259,8 @@ export default function AdminPage() {
               required
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
-              placeholder="Bengaluru Tech Hub"
+              placeholder={category === "MOVIE" ? "Lumen Cinemas, Bengaluru" : "Bengaluru Tech Hub"}
+              pattern={category === "MOVIE" ? ".+,[^,]*[^,\\s][^,]*" : undefined}
               className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700"
             />
           </div>

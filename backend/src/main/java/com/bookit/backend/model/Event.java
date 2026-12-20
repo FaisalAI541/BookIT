@@ -11,7 +11,8 @@ package com.bookit.backend.model;
     import java.time.LocalDateTime;
 
     @Entity
-    @Table(name = "events")
+    @Table(name = "events", uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+            name = "uk_screening_slot", columnNames = {"venue", "auditorium", "event_date"}))
     public class Event {
 
         @Id
