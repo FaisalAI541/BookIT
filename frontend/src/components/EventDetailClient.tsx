@@ -7,9 +7,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
+import { SectionPicker } from "./SectionPicker";
+import { sectionLayout, ticketLabels, venueLayout } from "@/lib/venue";
 import { SeatPicker } from "./SeatPicker";
 import { seatLabel, formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse, SeatMap, SeatHoldResponse } from "@/lib/types";
+
+function holdTimeLeft(expiresAt: string) {
+  return Math.max(0, Date.parse(expiresAt) - Date.now());
+}
 
 export function EventDetailClient() {
   const params = useParams<{ id: string }>();
@@ -28,6 +34,7 @@ export function EventDetailClient() {
   const [map, setMap] = useState<SeatMap | null>(null);
   const [hold, setHold] = useState<SeatHoldResponse | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const loadEvent = useCallback(async () => {
@@ -39,6 +46,7 @@ export function EventDetailClient() {
     try {
       const [data, layout] = await Promise.all([eventsApi.getById(eventId), eventsApi.seats(eventId)]);
       setMap(layout);
+      setRefreshFailed(false);
       setEvent(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load event");
@@ -84,15 +92,14 @@ export function EventDetailClient() {
       return;
     }
 
-    const expiresAtMs = new Date(hold.expiresAt).getTime();
     const timer = window.setInterval(() => {
-      const diff = expiresAtMs - Date.now();
+      const diff = holdTimeLeft(hold.expiresAt);
       if (diff <= 0) {
         setHold(null);
         setRemainingMs(0);
         setActionMessage({
           type: "error",
-          text: "Your seat hold expired and those seats were released.",
+          text: "Your hold expired and those tickets were released.",
         });
         loadEvent();
       } else {
@@ -104,7 +111,43 @@ export function EventDetailClient() {
 
   const availableNumbers = numbers.filter(n => map && n <= map.availableThrough && !map.held.includes(n) && !map.booked.includes(n));
   const past = event ? isPastDate(event.eventDate) : false;
-  const soldOut = event ? !past && event.availableSeats <= 0 : false;
+  // Refresh the snapshot only while browsing. Booking and hold requests remain
+  // authoritative, and background responses cannot overwrite a manual reload.
+  useEffect(() => {
+    if (!eventId || loading || past || submitting || hold || !event) return;
+    let active = true;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const next = await eventsApi.seats(eventId);
+        if (!active) return;
+        setMap(previous => previous && previous.totalSeats === next.totalSeats &&
+          previous.availableThrough === next.availableThrough &&
+          previous.held.join() === next.held.join() && previous.booked.join() === next.booked.join()
+          ? previous : next);
+        setRefreshFailed(false);
+      } catch {
+        if (active) setRefreshFailed(true);
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = window.setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [event, eventId, loading, past, submitting, hold]);
+
+  const available = map ? Math.max(0, map.availableThrough -
+    new Set([...map.held, ...map.booked].filter(n => n <= map.availableThrough)).size) : event?.availableSeats ?? 0;
+  const soldOut = !past && available <= 0;
+  const changed = numbers.length !== availableNumbers.length;
+  const blocked = submitting || loading || changed || refreshFailed || !availableNumbers.length;
   const selectedSeats = availableNumbers.length;
 
   async function handleHoldSeats() {
@@ -115,18 +158,18 @@ export function EventDetailClient() {
     setActionMessage(null);
     try {
       const createdHold = await holdsApi.create({ eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers }, token);
-      setRemainingMs(Math.max(0, new Date(createdHold.expiresAt).getTime() - Date.now()));
+      setRemainingMs(holdTimeLeft(createdHold.expiresAt));
       setHold(createdHold);
       setNumbers([]);
       setActionMessage({
         type: "success",
-        text: `${createdHold.seats} seat${createdHold.seats === 1 ? "" : "s"} held! Confirm before the timer expires.`,
+        text: `${createdHold.seats} ticket${createdHold.seats === 1 ? "" : "s"} held! Confirm before the timer expires.`,
       });
       await loadEvent();
     } catch (err) {
       setActionMessage({
         type: "error",
-        text: err instanceof ApiError && err.status === 409 ? "Those seats just became unavailable. Choose again." : "Could not hold seats",
+        text: err instanceof ApiError && err.status === 409 ? "Those tickets just became unavailable. Choose again." : "Could not hold tickets",
       });
       await loadEvent();
     } finally {
@@ -144,7 +187,7 @@ export function EventDetailClient() {
       await holdsApi.release(hold.holdId, token);
       setHold(null);
       setRemainingMs(0);
-      setActionMessage({ type: "success", text: "Seat hold released." });
+      setActionMessage({ type: "success", text: "Ticket hold released." });
       await loadEvent();
     } catch (err) {
       setHold(null);
@@ -173,7 +216,7 @@ export function EventDetailClient() {
       setRemainingMs(0);
       setActionMessage({
         type: "success",
-        text: `Booking #${booking.id} confirmed for ${booking.seats} seat${booking.seats === 1 ? "" : "s"}!`,
+        text: `Booking #${booking.id} confirmed for ${booking.seats} ticket${booking.seats === 1 ? "" : "s"}!`,
       });
       await loadEvent();
       router.push("/bookings");
@@ -216,16 +259,22 @@ export function EventDetailClient() {
 
   const percentAvailable =
     event.totalSeats > 0
-      ? Math.max(0, Math.min(100, Math.round((event.availableSeats / event.totalSeats) * 100)))
+      ? Math.max(0, Math.min(100, Math.round((available / event.totalSeats) * 100)))
       : 0;
   const activeSeatCount = hold ? hold.seats : selectedSeats;
   const totalEstimate = event.price * activeSeatCount;
+  const layout = venueLayout(event);
+  const picker = map && !past ? {
+    map, signedIn: !!user, selected: hold?.seatNumbers ?? availableNumbers,
+    disabled: !user || !!hold || submitting, onChange: setNumbers,
+  } : null;
+  const immersive = !!picker && (layout === "stadium" || layout === "concert");
   const meta = getCategoryMeta(event.category);
   const posterSrc = getEventPosterImage(event.title, event.category);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className={immersive ? "-mx-4 -my-8 sm:-mx-6" : "space-y-6"}>
+      {!immersive && <div className="flex items-center justify-between">
         <Link href={catalogHref} className="text-sm font-medium text-rose-600 hover:underline dark:text-rose-400">
           &larr; Back to events
         </Link>
@@ -234,13 +283,27 @@ export function EventDetailClient() {
           onClick={loadEvent}
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
-          Refresh seats
+          Refresh availability
         </button>
-      </div>
+      </div>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="relative overflow-hidden bg-slate-900 px-6 py-8 text-white sm:px-8 sm:py-10">
+      <div className={immersive ? "" : "grid gap-6 lg:grid-cols-3"}>
+        <div className={immersive ? "bg-white dark:bg-slate-900" : "min-w-0 rounded-3xl border border-slate-200 bg-white shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900"}>
+          {immersive ? (
+            <header className="relative isolate flex items-end justify-between gap-4 overflow-hidden bg-slate-950 px-5 py-4 text-white sm:px-8">
+              <Image unoptimized fill src={posterSrc} alt="" className="-z-20 object-cover object-center" />
+              <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950/95 via-slate-950/60 to-slate-950/35" />
+              <div>
+                <Link href={catalogHref} className="text-xs font-semibold text-white/90 hover:underline">← All events</Link>
+                <h1 className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{event.title}</h1>
+                <p className="mt-1 text-xs text-white/90 sm:text-sm">{event.venue} · {formatEventDate(event.eventDate)}</p>
+              </div>
+              <div className="hidden shrink-0 text-right sm:block">
+                <p className="text-sm font-semibold">{soldOut ? "Sold out" : available + " tickets left"}</p>
+                <button type="button" disabled={loading} onClick={loadEvent} className="text-xs underline underline-offset-4">Refresh availability</button>
+              </div>
+            </header>
+          ) : <div className="relative overflow-hidden rounded-t-3xl bg-slate-900 px-6 py-8 text-white sm:px-8 sm:py-10">
             <Image unoptimized fill sizes=" (max-width: 1152px) 100vw, 1104px"
               src={posterSrc}
               alt=""
@@ -283,9 +346,10 @@ export function EventDetailClient() {
                 {event.venue}
               </p>
             </div>
-          </div>
+          </div>}
 
-          <div className="space-y-6 p-6 sm:p-8">
+          <div className={immersive ? "" : "space-y-6 p-4 sm:p-8"}>
+            {!immersive && <>
             <div>
               <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 About this show
@@ -297,9 +361,9 @@ export function EventDetailClient() {
 
             <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
               <div className="mb-2 flex items-center justify-between text-sm font-medium">
-                <span className="text-slate-700 dark:text-slate-200">Live Seat Availability</span>
+                <span className="text-slate-700 dark:text-slate-200">Ticket availability</span>
                 <span className="text-slate-900 dark:text-white">
-                  {event.availableSeats} / {event.totalSeats} left
+                  {available} / {event.totalSeats} left
                 </span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
@@ -311,15 +375,36 @@ export function EventDetailClient() {
                 />
               </div>
             </div>
-            {map && !past && <SeatPicker map={map} selected={hold?.seatNumbers ?? availableNumbers}
-              disabled={!user || !!hold || submitting} onChange={setNumbers} />}
+            </>}
+            {refreshFailed && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+              Availability could not be updated. <button type="button" onClick={loadEvent} className="font-semibold underline">Refresh now</button>
+            </p>}
+            {picker && (sectionLayout(layout)
+              ? <SectionPicker {...picker} layout={layout} title={event.title} price={event.price} />
+              : <SeatPicker {...picker} front={layout} />)}
           </div>
+          {immersive && hold && <a href="#checkout" className="sticky bottom-2 z-20 mx-auto block w-fit rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg">
+            Confirm tickets · {formatCountdown(remainingMs)} left
+          </a>}
+          {!immersive && activeSeatCount > 0 && (
+            <div className={`sticky bottom-0 z-10 flex items-center justify-between gap-2 rounded-2xl border-t border-slate-200 bg-white p-4 shadow-lg lg:hidden dark:border-slate-700 dark:bg-slate-900 ${process.env.NODE_ENV === "development" ? "pb-16" : ""}`}>
+              <div className="text-sm font-semibold" aria-live="polite">
+                {activeSeatCount} ticket{activeSeatCount === 1 ? "" : "s"} · {formatPrice(totalEstimate)}
+                {hold && <p>{formatCountdown(remainingMs)} left</p>}
+              </div>
+              <a href="#checkout" className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white">Review →</a>
+            </div>
+          )}
         </div>
 
         {/* Checkout card */}
-        <aside className="flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <aside id="checkout" className={`scroll-mt-36 ${immersive ? "mx-auto my-6 max-w-2xl" : "lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"} flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900`}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold tracking-tight">Booking summary</h2>
+            {map && !past && <a href="#seats" className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Selection ↑</a>}
+          </div>
           <div className="flex items-baseline justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Price per seat</span>
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Price per ticket</span>
             <span className="text-2xl font-bold text-slate-900 dark:text-white">
               {formatPrice(event.price)}
             </span>
@@ -337,19 +422,25 @@ export function EventDetailClient() {
             </div>
           )}
 
+          {changed && !hold && <div role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+            Some of your tickets are no longer available. Review your selection before booking.
+            <button type="button" onClick={() => setNumbers(availableNumbers)} className="ml-1 font-semibold underline">
+              {availableNumbers.length ? "Keep remaining tickets" : "Clear selection"}
+            </button>
+          </div>}
           {hold ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/70 dark:bg-indigo-950/50">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
-                    Seats Held
+                    Tickets held
                   </span>
                   <span className="font-mono text-lg font-bold text-indigo-700 dark:text-indigo-200">
                     {formatCountdown(remainingMs)}
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-indigo-900 dark:text-indigo-100">
-                  {hold.seats} seat{hold.seats === 1 ? "" : "s"} held for you{hold.seatNumbers?.length ? ` · ${hold.seatNumbers.map(seatLabel).join(", ")}` : ""}.
+                  {hold.seats} ticket{hold.seats === 1 ? "" : "s"} held for you{hold.seatNumbers?.length ? ` · ${ticketLabels(layout, hold.seatNumbers, event.totalSeats)}` : ""}.
                 </p>
               </div>
 
@@ -380,7 +471,7 @@ export function EventDetailClient() {
           ) : !user ? (
             <div className="space-y-4">
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                Sign in to temporarily hold seats or confirm a booking.
+                Sign in to temporarily hold tickets or confirm a booking.
               </p>
               <Link
                 href={{ pathname: "/login", query: { next: `/events/${event.id}${browse ? "?" + new URLSearchParams({ browse }) : ""}` } }}
@@ -397,13 +488,25 @@ export function EventDetailClient() {
             </div>
           ) : past || soldOut ? (
             <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {past ? "This event has already taken place." : "No seats are currently available."}
+              {past ? "This event has already taken place." : "No tickets are currently available."}
             </p>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm font-medium" aria-live="polite">
-                {selectedSeats ? availableNumbers.map(seatLabel).join(", ") : "Choose seats on the map to continue."}
-              </p>
+              <div className="flex flex-wrap gap-2 text-sm font-medium" aria-live="polite">
+                {sectionLayout(layout) ? (
+                  selectedSeats ? <>
+                    <span>{ticketLabels(layout, availableNumbers, event.totalSeats)}</span>
+                    <button type="button" disabled={submitting} onClick={() => setNumbers([])}
+                      className="ml-auto text-indigo-600 dark:text-indigo-300">Clear</button>
+                  </> : "Select tickets to continue."
+                ) : selectedSeats ? availableNumbers.map(n => (
+                  <button key={n} type="button" disabled={submitting} aria-label={`Remove ${seatLabel(n)}`}
+                    onClick={() => setNumbers(availableNumbers.filter(id => id !== n))}
+                    className="rounded-lg bg-indigo-50 px-3 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-400/15 dark:text-indigo-200">
+                    {seatLabel(n)} ×
+                  </button>
+                )) : "Choose seats on the map to continue."}
+              </div>
 
               <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
                 <span className="text-slate-500 dark:text-slate-400">{activeSeatCount} × {formatPrice(event.price)}</span>
@@ -414,15 +517,15 @@ export function EventDetailClient() {
 
               <button
                 type="button"
-                disabled={submitting || !selectedSeats}
+                disabled={blocked}
                 onClick={handleHoldSeats}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
               >
-                {submitting ? "Working..." : "Hold selected seats"}
+                {submitting ? "Working..." : "Hold selected tickets"}
               </button>
               <button
                 type="button"
-                disabled={submitting || !selectedSeats}
+                disabled={blocked}
                 onClick={() => handleConfirmBooking(false)}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
@@ -431,6 +534,11 @@ export function EventDetailClient() {
             </div>
           )}
         </aside>
+        {immersive && <details className="mx-auto max-w-2xl px-5 pb-12 text-sm">
+          <summary className="cursor-pointer font-semibold">Event details · {available} tickets left</summary>
+          <p className="mt-2 whitespace-pre-line">{event.description}</p>
+          <button type="button" onClick={loadEvent} className="mt-3 underline">Refresh availability</button>
+        </details>}
       </div>
     </div>
   );

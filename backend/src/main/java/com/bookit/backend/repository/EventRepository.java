@@ -16,4 +16,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     Optional<Event> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByTitle(String title);
+
+    java.util.List<Event> findAllByTitle(String title);
 }

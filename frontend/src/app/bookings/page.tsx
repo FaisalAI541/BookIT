@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { ApiError, bookingsApi } from "@/lib/api";
-import { seatLabel, formatEventDate, formatPrice } from "@/lib/format";
+import { ApiError, bookingsApi, eventsApi } from "@/lib/api";
+import { ticketLabels, venueLayout } from "@/lib/venue";
+import { formatEventDate, formatPrice } from "@/lib/format";
 import type { BookingResponse } from "@/lib/types";
 
 export default function BookingsPage() {
   const { user, token, loading: authLoading } = useAuth();
+  const [layouts, setLayouts] = useState(new Map<number, {layout: ReturnType<typeof venueLayout>; capacity: number}>());
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,12 @@ export default function BookingsPage() {
     }
 
     fetchInitial();
+    // Booking records only include the venue, so resolve the category from the catalog.
+    eventsApi.list().then(events => {
+      if (active) setLayouts(new Map(events.map(event => [event.id, {layout:venueLayout(event), capacity:event.totalSeats}])));
+    }).catch(() => {
+      // Ticket counts and booking controls remain available without the catalog.
+    });
     return () => {
       active = false;
     };
@@ -186,7 +194,8 @@ export default function BookingsPage() {
                 </p>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {booking.seats} seat{booking.seats === 1 ? "" : "s"} {booking.seatNumbers?.map(seatLabel).join(", ")} &middot; Booked{" "}
+                  {booking.seats} ticket{booking.seats === 1 ? "" : "s"} {booking.seatNumbers?.length && layouts.has(booking.eventId)
+                    ? " · " + ticketLabels(layouts.get(booking.eventId)!.layout, booking.seatNumbers, layouts.get(booking.eventId)!.capacity) : null} &middot; Booked{" "}
                   {formatEventDate(booking.createdAt)}
                   {booking.cancelledAt ? ` · Cancelled ${formatEventDate(booking.cancelledAt)}` : ""}
                 </p>
