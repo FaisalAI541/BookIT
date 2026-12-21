@@ -59,6 +59,11 @@ public class BookingService {
 
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request, User currentUser) {
+        return createSettledBooking(request, currentUser, null);
+    }
+
+    @Transactional
+    public BookingResponse createSettledBooking(CreateBookingRequest request, User currentUser, BigDecimal paidTotal) {
         Event event = eventRepository.findByIdForUpdate(request.eventId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Event not found with id: " + request.eventId()));
@@ -118,7 +123,7 @@ public class BookingService {
         event.setAvailableSeats(event.getAvailableSeats() - request.seats());
         BigDecimal totalPrice = event.getPrice().multiply(BigDecimal.valueOf(request.seats()));
 
-        Booking booking = new Booking(user, event, request.seats(), totalPrice);
+        Booking booking = new Booking(user, event, request.seats(), paidTotal == null ? totalPrice : paidTotal);
         booking.getSeatNumbers().addAll(numbers);
         Booking saved = bookingRepository.saveAndFlush(booking);
         BookingEventMessage createdEvent = BookingEventMessage.from(

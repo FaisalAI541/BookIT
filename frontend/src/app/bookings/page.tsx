@@ -121,6 +121,7 @@ export default function BookingsPage() {
             Track your confirmed tickets or cancel reservations to release seats back immediately.
           </p>
         </div>
+        <Link href="/payments" className="ml-auto font-semibold text-rose-600 dark:text-rose-400">Tickets &amp; payments →</Link>
         <button
           type="button"
           onClick={loadBookings}

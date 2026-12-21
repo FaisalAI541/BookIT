@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { ApiError, bookingsApi, eventsApi, holdsApi } from "@/lib/api";
+import { ApiError, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
 import { SectionPicker } from "./SectionPicker";
 import { sectionLayout, ticketLabels, venueLayout } from "@/lib/venue";
@@ -151,7 +151,7 @@ export function EventDetailClient() {
   const blocked = submitting || loading || changed || refreshFailed || !availableNumbers.length;
   const selectedSeats = availableNumbers.length;
 
-  async function handleHoldSeats() {
+  async function handleHoldSeats(checkout: boolean) {
     if (!event || !token) {
       return;
     }
@@ -162,6 +162,10 @@ export function EventDetailClient() {
       setRemainingMs(holdTimeLeft(createdHold.expiresAt));
       setHold(createdHold);
       setNumbers([]);
+      if (checkout) {
+        router.push("/checkout/" + createdHold.holdId);
+        return;
+      }
       setActionMessage({
         type: "success",
         text: `${createdHold.seats} ticket${createdHold.seats === 1 ? "" : "s"} held! Confirm before the timer expires.`,
@@ -202,39 +206,6 @@ export function EventDetailClient() {
           text: "Could not verify the release. Retry releasing your tickets before the timer expires.",
         });
       }
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleConfirmBooking(withHold: boolean) {
-    if (!event || !token) {
-      return;
-    }
-    setSubmitting(true);
-    setActionMessage(null);
-    try {
-      const payload = withHold && hold
-        ? { eventId: event.id, seats: hold.seats, holdId: hold.holdId }
-        : { eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers };
-      const booking = await bookingsApi.create(payload, token);
-      setHold(null);
-      setRemainingMs(0);
-      setActionMessage({
-        type: "success",
-        text: `Booking #${booking.id} confirmed for ${booking.seats} ticket${booking.seats === 1 ? "" : "s"}!`,
-      });
-      await loadEvent();
-      router.push("/bookings");
-    } catch (err) {
-      if (withHold && err instanceof ApiError && err.status === 409) {
-        setHold(null);
-      }
-      setActionMessage({
-        type: "error",
-        text: err instanceof ApiError ? err.message : "Could not complete booking",
-      });
-      await loadEvent();
     } finally {
       setSubmitting(false);
     }
@@ -465,10 +436,10 @@ export function EventDetailClient() {
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => handleConfirmBooking(true)}
+                onClick={() => router.push("/checkout/" + hold.holdId)}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
               >
-                {submitting ? "Confirming..." : "Confirm booking"}
+                {submitting ? "Working..." : "Continue to checkout"}
               </button>
               <button
                 type="button"
@@ -529,18 +500,18 @@ export function EventDetailClient() {
               <button
                 type="button"
                 disabled={blocked}
-                onClick={handleHoldSeats}
+                onClick={() => handleHoldSeats(true)}
                 className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-60"
               >
-                {submitting ? "Working..." : "Hold selected tickets"}
+                {submitting ? "Working..." : "Continue to checkout"}
               </button>
               <button
                 type="button"
                 disabled={blocked}
-                onClick={() => handleConfirmBooking(false)}
+                onClick={() => handleHoldSeats(false)}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                Book directly
+                Hold selected tickets
               </button>
             </div>
           )}
