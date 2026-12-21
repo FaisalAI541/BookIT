@@ -91,9 +91,22 @@ export interface BookingResponse {
   cancelledAt: string | null;
 }
 
-export interface CreateBookingRequest {
+export interface Payment {
+  holdId: string;
   eventId: number;
-  seats: number;
-  seatNumbers?: number[] | null;
-  holdId?: string;
+  numbers: number[];
+  expiresAt: string;
+  createdAt: string;
+  mode: "demo" | "razorpay" | "free" | "disabled";
+  state: "DRAFT" | "PENDING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "REFUND_REQUIRED" | "PARTIAL_REFUND" | "REFUNDED" | "CANCELLED";
+  subtotal: number;
+  discount: number;
+  coupon: string;
+  fee: number;
+  tax: number;
+  total: number;
+  orderId: string | null;
+  paymentId: string | null;
+  bookingId: number | null;
+  key: string | null;
 }

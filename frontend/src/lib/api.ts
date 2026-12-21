@@ -1,7 +1,7 @@
 import type {
   AuthResponse,
   BookingResponse,
-  CreateBookingRequest,
+  Payment,
   CreateEventRequest,
   EventResponse,
   SeatHoldResponse,
@@ -151,13 +151,6 @@ export const holdsApi = {
 };
 
 export const bookingsApi = {
-  create(payload: CreateBookingRequest, token: string) {
-    return request<BookingResponse>("/api/bookings", {
-      method: "POST",
-      token,
-      body: payload,
-    });
-  },
   myBookings(token: string) {
     return request<BookingResponse[]>("/api/bookings/me", { token });
   },
@@ -169,5 +162,15 @@ export const bookingsApi = {
       method: "POST",
       token,
     });
+  },
+};
+
+export const paymentsApi = {
+  list(token: string) {
+    return request<Payment[]>("/api/payments", {token});
+  },
+  update(token: string, holdId: string, action: string, body?: unknown) {
+    return request<Payment>("/api/payments/" + encodeURIComponent(holdId) + "/" + action,
+      {token, method: "POST", body});
   },
 };
