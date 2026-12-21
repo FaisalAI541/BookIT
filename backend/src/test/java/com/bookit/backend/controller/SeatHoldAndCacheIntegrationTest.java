@@ -134,6 +134,26 @@ class SeatHoldAndCacheIntegrationTest {
     }
 
     @Test
+    void screeningHoldsAreIndependentAndKeepMovieDetails() throws Exception {
+        var screening = new com.bookit.backend.model.Screening("orbit", "Hindi", "2D", "Screen 1", null, null);
+        List<Long> ids = new ArrayList<>();
+        for (int hour : List.of(12, 16)) {
+            Event show = new Event("Orbit", "", "Cinema, Mumbai", LocalDateTime.now().plusDays(2).withHour(hour),
+                    12, BigDecimal.TEN, "MOVIE");
+            show.setScreening(screening);
+            ids.add(eventRepository.save(show).getId());
+        }
+        createHold(aliceToken, ids.get(0), 2);
+        for (Long id : ids) {
+            mockMvc.perform(get("/api/events/" + id))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.screening.releaseKey", is("orbit")))
+                    .andExpect(jsonPath("$.screening.auditorium", is("Screen 1")))
+                    .andExpect(jsonPath("$.availableSeats", is(id.equals(ids.get(0)) ? 10 : 12)));
+        }
+    }
+
+    @Test
     void holdEndpointsRequireAuthentication() throws Exception {
         CreateSeatHoldRequest request = new CreateSeatHoldRequest(event.getId(), 2);
 

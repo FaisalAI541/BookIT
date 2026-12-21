@@ -76,6 +76,8 @@ export default function AdminPage() {
     setSubmitting(true);
     setFeedback(null);
 
+    const fields = new FormData(e.currentTarget as HTMLFormElement);
+    const value = (name: string) => String(fields.get(name) ?? "").trim();
     const normalizedDate = eventDate.length === 16 ? `${eventDate}:00` : eventDate;
     try {
       const created = await eventsApi.create(
@@ -87,6 +89,11 @@ export default function AdminPage() {
           totalSeats: Number(totalSeats),
           price: Number(price),
           category,
+          screening: category === "MOVIE" ? {
+            releaseKey: value("releaseKey"), language: value("language"),
+            projection: value("projection"), auditorium: value("auditorium"),
+            starring: value("starring") || undefined, trailer: value("trailer") || undefined,
+          } : undefined,
         },
         token
       );
@@ -232,6 +239,16 @@ export default function AdminPage() {
             </select>
           </div>
 
+          {category === "MOVIE" && <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="mb-2 font-semibold">Movie screening</legend>
+            <p className="text-sm sm:col-span-2">Create one event per showtime. Reuse the title and release key for the same film. Enter the venue as Cinema, City.</p>
+            {Object.entries({releaseKey: "Release key", language: "Language", projection: "Format", auditorium: "Screen", starring: "Cast (optional)", trailer: "YouTube trailer URL (optional)"}).map(([name,label]) =>
+              <label key={name} className="text-sm">{label}
+                <input name={name} className="catalog-field block w-full" required={!["starring","trailer"].includes(name)}
+                  type={name === "trailer" ? "url" : "text"} pattern={name === "releaseKey" ? "[a-z0-9\\-]{1,80}" : undefined}
+                  placeholder={name === "releaseKey" ? "last-orbit-2026" : undefined} />
+              </label>)}
+          </fieldset>}
           <div>
             <label htmlFor="venue" className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
               Venue
@@ -242,7 +259,8 @@ export default function AdminPage() {
               required
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
-              placeholder="Bengaluru Tech Hub"
+              placeholder={category === "MOVIE" ? "Lumen Cinemas, Bengaluru" : "Bengaluru Tech Hub"}
+              pattern={category === "MOVIE" ? ".+,[^,]*[^,\\s][^,]*" : undefined}
               className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700"
             />
           </div>

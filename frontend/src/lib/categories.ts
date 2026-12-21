@@ -133,6 +133,7 @@ export function getPosterMonogram(title: string): string {
 }
 
 const seededPosters = new Map<string, string>([
+  ["the last orbit", "/images/events/orbit.svg"],
   ["arijit singh live in concert", "/images/concert-arena.webp"],
   ["coldplay: music of the spheres", "/images/events/coldplay.webp"],
   ["prateek kuhad — silhouettes tour", "/images/concert-indie.webp"],

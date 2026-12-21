@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000">
+ <defs>
+  <radialGradient id="sky" cx=".65" cy=".5" r=".64"><stop stop-color="#b35838"/><stop offset=".55" stop-color="#332035"/><stop offset="1" stop-color="#060d23"/></radialGradient>
+  <radialGradient id="planet" cx=".3" cy=".7" r=".75"><stop stop-color="#040921"/><stop offset=".85" stop-color="#11152e"/><stop offset=".98" stop-color="#ba503b"/><stop offset="1" stop-color="#ffcc85"/></radialGradient>
+  <pattern id="stars" width="177" height="143" patternUnits="userSpaceOnUse"><path stroke="#fff" opacity=".65" stroke-linecap="round" stroke-width="2" d="M24 31h1M115 29h0M161 74h0M72 98h0M8 133h0"/></pattern>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h800v1000H0z"/>
+ <path fill="url(#stars)" d="M0 0h800v1000H0z"/>
+ <g transform="rotate(-27 505 490)">
+  <ellipse cx="505" cy="490" rx="510" ry="76" fill="none" stroke="#ffc587" stroke-width="2"/>
+  <circle cx="505" cy="490" r="247" fill="url(#planet)"/>
+  <path d="M-5 490a510 76 0 0 0 1020 0" fill="none" stroke="#ffd690" stroke-width="4"/>
+  <circle cx="216" cy="554" r="10" fill="#fffada"/>
+ </g>
+ <g fill="#fff7df" text-anchor="middle" font-family="sans-serif"><text x="400" y="156" font-size="32" letter-spacing="14">THE LAST</text><text x="400" y="234" font-size="84" letter-spacing="18">ORBIT</text></g>
+</svg>

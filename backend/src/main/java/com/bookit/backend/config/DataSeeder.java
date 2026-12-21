@@ -234,7 +234,7 @@ public class DataSeeder implements ApplicationRunner {
             }
         }
 
-        int inserted = 0;
+        int inserted = seedCinema(base);
         for (SeedEvent item : catalog) {
             if (!eventRepository.existsByTitle(item.title())) {
                 Event event = new Event(
@@ -256,6 +256,34 @@ public class DataSeeder implements ApplicationRunner {
             eventCache.evictAll();
             log.info("Seeded {} sample BookIt events across concerts, comedy, sports, theatre, and tech", inserted);
         }
+    }
+
+    private int seedCinema(LocalDateTime base) {
+        String title = "The Last Orbit";
+        if (eventRepository.existsByTitle(title)) return 0;
+        return transactions.execute(status -> {
+            for (int day = 0; day < 3; day++) {
+                LocalDateTime date = base.plusDays(day);
+                screening(title, date.withHour(11), "Lumen Cinemas, Bengaluru", "English", "2D", "1", 220, 92);
+                screening(title, date.withHour(15), "Lumen Cinemas, Bengaluru", "Hindi", "2D", "1", 260, 15);
+                screening(title, date.withHour(19), "Lumen Cinemas, Bengaluru", "English", "IMAX", "2", 490, 54);
+                screening(title, date.withHour(18), "Arcade Multiplex, Bengaluru", "English", "4DX", "3", 540, day == 0 ? 0 : 48);
+                screening(title, date.withHour(20), "Arcade Multiplex, Bengaluru", "Hindi", "2D", "1", 290, 72);
+                screening(title, date.withHour(21), "Lumen Cinemas, Mumbai", "Hindi", "2D", "2", 300, 81);
+            }
+            return 18;
+        });
+    }
+
+    private void screening(String title, LocalDateTime time, String venue, String language,
+                           String format, String screen, int price, int remaining) {
+        Event event = new Event(title,
+                "A radio engineer hears her sister’s voice from a spacecraft that vanished twelve years ago. She has one orbit to answer.",
+                venue, time, 96, BigDecimal.valueOf(price), "MOVIE");
+        event.setAvailableSeats(remaining);
+        event.setScreening(new com.bookit.backend.model.Screening("last-orbit-demo", language,
+                format, "Screen " + screen, "Mira Sen, Dev Arora, Tara Roy", null));
+        eventRepository.save(event);
     }
 
     private boolean isOriginalSample(Event current, SeedEvent item) {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {  useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSavedShows } from "@/components/SavedShows";
+import { bookmarkIds, catalogCards, nearbyCity, releaseId } from "@/lib/cinema";
 import { EventCard } from "@/components/EventCard";
 import { eventsApi } from "@/lib/api";
 import {
@@ -62,7 +63,8 @@ export function Catalog({ live }: { live: React.ReactNode }) {
   }
 
   function resetFilters() {
-    updateFilters({ q: null, category: null, city: null, saved: null, available: null, sort: null });
+    setLocationStatus("");
+    updateFilters({ q: null, category: null, city: null, saved: null, available: null, sort: null, day: null });
   }
 
   const loadEvents = useCallback(async () => {
@@ -113,20 +115,42 @@ export function Catalog({ live }: { live: React.ReactNode }) {
     return Array.from(unique).sort();
   }, [events]);
 
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const bookmarks = useMemo(() => bookmarkIds(events), [events]);
+  const [locationStatus, setLocationStatus] = useState("");
+  const day = params.get("day") || "";
+
+  function locate() {
+    const fallback = "Choose your city manually below.";
+    if (!navigator.geolocation) return setLocationStatus(fallback);
+    setLocationStatus("Finding nearby shows…");
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const city = nearbyCity(cities, coords.latitude, coords.longitude);
+      if (city) updateFilters({ city });
+      setLocationStatus(city ? "Showing events near " + city : "No supported city nearby. " + fallback);
+    }, () => setLocationStatus(fallback), { timeout: 8000 });
+  }
+
   const matches = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
-    return events.filter((event) => {
-      if (savedOnly && !saved.has(event.id)) return false;
+    return catalogCards(events.filter((event) => {
+      if (day && !event.eventDate.startsWith(day)) return false;
+      if (savedOnly && !saved.has(bookmarks.get(releaseId(event))!)) return false;
       if (availableOnly && (event.availableSeats <= 0 || isPastDate(event.eventDate))) return false;
       const matchesCity = selectedCity === "ALL" || extractCity(event.venue) === selectedCity;
       const matchesQuery =
         !trimmed ||
         event.title.toLowerCase().includes(trimmed) ||
         event.venue.toLowerCase().includes(trimmed) ||
+        event.screening?.starring?.toLowerCase().includes(trimmed) ||
         (event.description?.toLowerCase().includes(trimmed) ?? false);
       return matchesCity && matchesQuery;
-    });
-  }, [events, query, selectedCity, saved, savedOnly, availableOnly]);
+    }), now);
+  }, [events, now, bookmarks, day, query, selectedCity, saved, savedOnly, availableOnly]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<EventCategory, number> = {
@@ -170,6 +194,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
   }, [events]);
 
   const isFiltered =
+    !!day ||
     savedOnly ||
     availableOnly ||
     sort !== "grouped" ||
@@ -191,7 +216,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
             <h1>{featuredEvent?.title ?? "Discover live events"}</h1>
             {featuredEvent && <>
               <p className="text-sm text-white/90">{featuredEvent.venue} · {formatEventDate(featuredEvent.eventDate)}</p>
-              <Link className="feature-action" href={`/events/${featuredEvent.id}`}>Book tickets · {formatPrice(featuredEvent.price)} <span>↗</span></Link>
+              <Link className="feature-action" href={`/${featuredEvent.screening ? "movies" : "events"}/${featuredEvent.id}`}>Book tickets · {formatPrice(featuredEvent.price)} <span>↗</span></Link>
             </>}
           </div>
         </section>
@@ -201,6 +226,11 @@ export function Catalog({ live }: { live: React.ReactNode }) {
       <section aria-label="Find events" className="filter-panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-3xl font-black tracking-tight">Find your next show</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="catalog-field text-sm font-semibold" disabled={loading} onClick={locate}>◎ Near me</button>
+            <label className="catalog-field text-sm">Date <input aria-label="Event date" type="date" value={day} onChange={e => updateFilters({ day: e.target.value || null })} /></label>
+          </div>
+          <span className="basis-full text-xs empty:hidden" role="status">{locationStatus}</span>
 
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -216,7 +246,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
             aria-label="Filter by city"
             className="catalog-field flex-1 sm:flex-none"
             value={selectedCity}
-            onChange={(e) => updateFilters({ city: e.target.value === "ALL" ? null : e.target.value })}
+            onChange={(e) => { setLocationStatus(""); updateFilters({ city: e.target.value === "ALL" ? null : e.target.value }); }}
           >
             <option value="ALL">All cities</option>
             {selectedCity !== "ALL" && !cities.includes(selectedCity) && <option>{selectedCity}</option>}
@@ -332,7 +362,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
           </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filteredEvents.map((event) => (
-              <EventCard key={event.id} event={event} catalogQuery={catalogQuery} />
+              <EventCard key={event.id} event={event} bookmark={bookmarks.get(releaseId(event))} catalogQuery={catalogQuery} />
             ))}
           </div>
         </section>
@@ -343,9 +373,9 @@ export function Catalog({ live }: { live: React.ReactNode }) {
               <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 {CATEGORY_META[category].pluralLabel}
               </h2>
-              <div className="grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-4 overflow-x-auto py-1 sm:auto-cols-[30%] lg:grid-flow-row lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] lg:overflow-visible [&>article]:snap-start">
+              <div className="grid snap-x snap-mandatory auto-cols-[44%] grid-flow-col gap-4 overflow-x-auto py-1 sm:auto-cols-[30%] lg:grid-flow-row lg:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] lg:overflow-visible [&>article]:snap-start">
                 {items.map((event) => (
-                  <EventCard key={event.id} event={event} catalogQuery={catalogQuery} />
+                  <EventCard key={event.id} event={event} bookmark={bookmarks.get(releaseId(event))} catalogQuery={catalogQuery} />
                 ))}
               </div>
             </section>

@@ -11,7 +11,8 @@ package com.bookit.backend.model;
     import java.time.LocalDateTime;
 
     @Entity
-    @Table(name = "events")
+    @Table(name = "events", uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+            name = "uk_screening_slot", columnNames = {"venue", "auditorium", "event_date"}))
     public class Event {
 
         @Id
@@ -45,6 +46,13 @@ package com.bookit.backend.model;
 
         @Column(nullable = false, updatable = false)
         private LocalDateTime createdAt;
+
+        @jakarta.persistence.Embedded
+        private Screening screening;
+
+        public Screening getScreening() { return screening; }
+
+        public void setScreening(Screening screening) { this.screening = screening; }
 
         protected Event() {
         }

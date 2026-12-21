@@ -10,7 +10,7 @@ import type { BookingResponse } from "@/lib/types";
 
 export default function BookingsPage() {
   const { user, token, loading: authLoading } = useAuth();
-  const [layouts, setLayouts] = useState(new Map<number, {layout: ReturnType<typeof venueLayout>; capacity: number}>());
+  const [layouts, setLayouts] = useState(new Map<number, {layout: ReturnType<typeof venueLayout>; capacity: number; screen?: string}>());
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export default function BookingsPage() {
     fetchInitial();
     // Booking records only include the venue, so resolve the category from the catalog.
     eventsApi.list().then(events => {
-      if (active) setLayouts(new Map(events.map(event => [event.id, {layout:venueLayout(event), capacity:event.totalSeats}])));
+      if (active) setLayouts(new Map(events.map(event => [event.id, {layout:venueLayout(event), capacity:event.totalSeats, screen:event.screening?.auditorium}])));
     }).catch(() => {
       // Ticket counts and booking controls remain available without the catalog.
     });
@@ -190,7 +190,7 @@ export default function BookingsPage() {
                 </Link>
 
                 <p className="text-sm text-slate-600 dark:text-slate-300">
-                  {booking.venue} &middot; {formatEventDate(booking.eventDate)}
+                  {booking.venue} {layouts.get(booking.eventId)?.screen} &middot; {formatEventDate(booking.eventDate)}
                 </p>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">

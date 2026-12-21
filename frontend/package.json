@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:cinema": "tsc --target es2022 --module commonjs --skipLibCheck --outDir build/cinema-tests tests/cinema.test.ts && node --test build/cinema-tests/tests/cinema.test.js",
     "test:venue": "tsc --target es2022 --module commonjs --skipLibCheck --outDir build/venue-tests tests/venue.test.ts && node --test build/venue-tests/tests/venue.test.js"
   },
   "dependencies": {

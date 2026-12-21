@@ -83,6 +83,24 @@ class EventSecurityIntegrationTest {
     }
 
     @Test
+    void cinemaSlotCannotBeSoldTwiceButOtherScreensRemainIndependent() throws Exception {
+        var start = LocalDateTime.now().plusDays(2).withNano(0);
+        var expected = new int[] {201, 409, 201, 400};
+        for (int i = 0; i < expected.length; i++) {
+            var screening = new com.bookit.backend.model.Screening("orbit", "English", "2D",
+                    i == 2 ? "Screen 2" : "Screen 1", null, null);
+            var payload = new CreateEventRequest("Orbit", "", i == 3 ? "Lumen" : "Lumen, Mumbai",
+                    start, 100, BigDecimal.TEN, "MOVIE", screening);
+            mockMvc.perform(post("/api/events")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(payload)))
+                    .andExpect(status().is(expected[i]));
+        }
+        mockMvc.perform(get("/api/events")).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
     void healthAndEventReadEndpointsArePublic() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
