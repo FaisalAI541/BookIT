@@ -99,6 +99,22 @@ class CheckoutIntegrationTest {
     }
 
     @Test
+    void mixedRowsSettleAtQuotedPrices() {
+        var mixed = holds.createHold(new CreateSeatHoldRequest(event.getId(), 3, List.of(3, 33, 73)), owner).holdId();
+        var quote = service.quote(mixed, "BOOK10", owner);
+        assertThat(quote.subtotal()).isEqualTo(93750);
+        assertThat(quote.discount()).isEqualTo(9375);
+        assertThat(quote.total()).isEqualTo(91455);
+        assertThat(quote.breakdown()).isEqualTo("1 × Regular ₹250.00 · 1 × Premium ₹312.50 · 1 × VIP ₹375.00");
+        service.start(mixed, quote.total(), owner);
+        provider("captured", quote.total(), 0);
+        var paid = service.check(mixed, owner, null, null);
+        assertThat(paid.state()).isEqualTo("CONFIRMED");
+        assertThat(bookings.findById(paid.bookingId()).orElseThrow().getTotalPrice()).isEqualByComparingTo("914.55");
+        assertThat(service.history(owner).getFirst().breakdown()).isEqualTo(quote.breakdown());
+    }
+
+    @Test
     void verifyCaptureReplayAndRefund() throws Exception {
         long total = service.quote(id, null, owner).total();
         service.start(id, total, owner);

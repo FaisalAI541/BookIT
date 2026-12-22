@@ -121,7 +121,7 @@ public class BookingService {
                         HttpStatus.UNAUTHORIZED, "User account not found"));
 
         event.setAvailableSeats(event.getAvailableSeats() - request.seats());
-        BigDecimal totalPrice = event.getPrice().multiply(BigDecimal.valueOf(request.seats()));
+        BigDecimal totalPrice = BigDecimal.valueOf(SeatPricing.forEvent(event).subtotal(numbers), 2);
 
         Booking booking = new Booking(user, event, request.seats(), paidTotal == null ? totalPrice : paidTotal);
         booking.getSeatNumbers().addAll(numbers);

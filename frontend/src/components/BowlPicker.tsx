@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { bestGroup, blockInventory, sectionInventory, type Bowl } from "@/lib/venue";
+import { seatBand, ticketSubtotal } from "@/lib/venue";
 import { formatPrice, rowLabel } from "@/lib/format";
 import type { SeatMap } from "@/lib/types";
 import { Venue3D } from "./Venue3D";
@@ -41,7 +42,10 @@ export function BowlPicker({ layout, title, price, map, selected, signedIn, disa
   const candidates = block ? [block] : blocks.filter(b => filter === -1 || b.section === filter);
   const best = standing ? undefined : bestGroup(candidates, count);
   const enough = standing ? standing.numbers.length >= count : !!best;
-  const ticketPrice = formatPrice(price);
+  const zonePrices = zones.map((_, i) => {
+    const band = seatBand(map, i + 1);
+    return band ? `${band.tier} · ${formatPrice(band.paise / 100)}` : formatPrice(price);
+  });
   function onSeat(id: number, code: number) {
     preview(id);
     setActive(code);
@@ -69,7 +73,7 @@ export function BowlPicker({ layout, title, price, map, selected, signedIn, disa
                 className="rounded-full px-2 sm:px-3 py-2 font-semibold aria-pressed:bg-slate-900 aria-pressed:text-white dark:aria-pressed:bg-white dark:aria-pressed:text-slate-900">{name}</button>
             ))}
           </div>
-          <span className="hidden text-slate-500 md:inline dark:text-slate-300">{ticketPrice} per ticket</span>
+          <span className="hidden text-slate-500 md:inline dark:text-slate-300">From {formatPrice(price)}</span>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={()=>{setActive(null);setFilter(-1);controls.current?.scrollIntoView({block:"center"});}}
@@ -78,12 +82,12 @@ export function BowlPicker({ layout, title, price, map, selected, signedIn, disa
           </button>
           <a href="#checkout" className="rounded-full bg-rose-600 px-3 py-2 font-semibold text-white hover:bg-rose-700">
             {signedIn ? selected.length ? `Tickets (${selected.length})` : "Tickets" : "Log in"}
-            {selected.length>0 && <span className="hidden sm:inline"> · {formatPrice(selected.length*price)}</span>}
+            {selected.length>0 && <span className="hidden sm:inline"> · {formatPrice(ticketSubtotal(map, selected, price))}</span>}
           </a>
         </div>
       </div>
       {threeD ? <Venue3D {...{layout,title,blocks,selected,onSeat,focus,active,preview}} onOpen={setActive} fallback={() => setThreeD(false)} held={map.held} /> :
-      dense && block ? null : <VenueMap {...{ layout, title, blocks, active, zones, selected, onSeat, preview }} held={map.held} price={ticketPrice} onOpen={setActive} />}
+      dense && block ? null : <VenueMap {...{ layout, title, blocks, active, zones, selected, onSeat, preview }} held={map.held} prices={zonePrices} onOpen={setActive} />}
       <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-y border-slate-200 px-3 py-3 text-xs font-medium dark:border-slate-700">
         {zones.map((zone, i) => (
           <button key={zone.name} type="button" className="flex items-center gap-1.5 hover:underline"
@@ -92,7 +96,7 @@ export function BowlPicker({ layout, title, price, map, selected, signedIn, disa
               else { setFilter(i); openBlock(null); }
             }}>
             <span className="size-3 rounded-sm" style={{background: zoneColor(layout, i)}} />
-            {zone.name} ({zone.available.toLocaleString("en-IN")})
+            {zone.name} ({zone.available.toLocaleString("en-IN")}) · {zonePrices[i]}
           </button>
         ))}
         <span className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-slate-400" />Sold out</span>

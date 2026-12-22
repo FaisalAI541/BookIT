@@ -6,6 +6,7 @@ import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.User;
 import com.bookit.backend.repository.*;
 import com.bookit.backend.service.BookingService;
+import com.bookit.backend.service.SeatPricing;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,7 +46,7 @@ public class CheckoutService {
 
     // All checkout amounts are integer paise. These are illustrative test prices.
     public record Summary(String holdId, Long eventId, List<Integer> numbers, Instant expiresAt, Instant createdAt,
-                          String mode, String state, String coupon, long subtotal, long discount, long fee,
+                          String mode, String state, String coupon, String breakdown, long subtotal, long discount, long fee,
                           long tax, long total, String orderId, String paymentId, Long bookingId, String key) {}
 
     private Summary view(Payment p) {
@@ -58,7 +59,7 @@ public class CheckoutService {
             state = "EXPIRED";
         }
         return new Summary(p.holdId, p.eventId, Arrays.stream(p.numbers.split(",")).map(Integer::valueOf).toList(),
-                p.expiresAt, p.createdAt, p.mode, state, p.coupon, p.subtotal, p.discount, p.fee, p.tax,
+                p.expiresAt, p.createdAt, p.mode, state, p.coupon, p.breakdown, p.subtotal, p.discount, p.fee, p.tax,
                 p.total, p.orderId, p.paymentId, p.bookingId, "razorpay".equals(p.mode) ? gateway.key : null);
     }
 
@@ -97,7 +98,9 @@ public class CheckoutService {
                     p.numbers = hold.seatNumbers().stream().map(String::valueOf).collect(Collectors.joining(","));
                     p.expiresAt = hold.expiresAt();
                     p.createdAt = clock.instant();
-                    p.subtotal = Math.multiplyExact(event.getPrice().movePointRight(2).longValueExact(), p.seats);
+                    var pricing = SeatPricing.forEvent(event);
+                    p.subtotal = pricing.subtotal(hold.seatNumbers());
+                    p.breakdown = pricing.breakdown(hold.seatNumbers());
                     p.mode = p.subtotal == 0 ? "free" : gateway.mode;
                     p.state = "DRAFT";
                     p.coupon = "";

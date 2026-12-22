@@ -8,7 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { ApiError, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
 import { SectionPicker } from "./SectionPicker";
-import { sectionLayout, ticketLabels, venueLayout } from "@/lib/venue";
+import { sectionLayout, ticketLabels, venueLayout, ticketSubtotal, seatBand } from "@/lib/venue";
 import { SeatPicker } from "./SeatPicker";
 import { seatLabel, formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse, SeatMap, SeatHoldResponse } from "@/lib/types";
@@ -239,10 +239,11 @@ export function EventDetailClient() {
       ? Math.max(0, Math.min(100, Math.round((available / event.totalSeats) * 100)))
       : 0;
   const activeSeatCount = hold ? hold.seats : selectedSeats;
-  const totalEstimate = event.price * activeSeatCount;
-  const layout = venueLayout(event);
+  const selection = hold?.seatNumbers ?? availableNumbers;
+  const totalEstimate = map ? ticketSubtotal(map, selection, event.price) : event.price * activeSeatCount;
+  const layout = map?.pricing?.layout ?? venueLayout(event);
   const picker = map && !past ? {
-    map, signedIn: !!user, selected: hold?.seatNumbers ?? availableNumbers,
+    map, signedIn: !!user, selected: selection,
     disabled: !user || !!hold || submitting, onChange: setNumbers,
   } : null;
   const immersive = !!picker && (layout === "stadium" || layout === "concert");
@@ -386,7 +387,7 @@ export function EventDetailClient() {
             {map && !past && <a href="#seats" className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">Selection ↑</a>}
           </div>
           <div className="flex items-baseline justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Price per ticket</span>
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{(map?.pricing?.bands.length ?? 0) > 1 ? "Tickets from" : "Price per ticket"}</span>
             <span className="text-2xl font-bold text-slate-900 dark:text-white">
               {formatPrice(event.price)}
             </span>
@@ -427,7 +428,7 @@ export function EventDetailClient() {
               </div>
 
               <div className="flex items-center justify-between text-sm">
-                <span className="text-slate-500 dark:text-slate-400">Total due</span>
+                <span className="text-slate-500 dark:text-slate-400">Ticket subtotal</span>
                 <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {formatPrice(totalEstimate)}
                 </span>
@@ -491,7 +492,10 @@ export function EventDetailClient() {
               </div>
 
               <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">{activeSeatCount} × {formatPrice(event.price)}</span>
+                <span className="text-slate-500 dark:text-slate-400">{map?.pricing ? map.pricing.bands.map(b => {
+                    const count = selection.filter(id => seatBand(map, id) === b).length;
+                    return count > 0 && <span className="block" key={b.tier}>{count} × {b.tier} {formatPrice(b.paise / 100)}</span>;
+                  }) : activeSeatCount + " tickets"}</span>
                 <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {formatPrice(totalEstimate)}
                 </span>

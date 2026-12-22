@@ -134,6 +134,37 @@ class SeatHoldAndCacheIntegrationTest {
     }
 
     @Test
+    void arenaCheckoutCanRetryAndCancelWithoutLosingSeats() throws Exception {
+        String token = "Bearer " + aliceToken;
+        String seats = "/api/events/" + event.getId() + "/seats";
+        mockMvc.perform(get(seats)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricing.layout", is("concert")))
+                .andExpect(jsonPath("$.pricing.bands[0].paise", is(149850)));
+        var request = new CreateSeatHoldRequest(event.getId(), 3, List.of(1, 3, 4));
+        var response = mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String path = "/api/payments/" + objectMapper.readValue(response.getContentAsString(), SeatHoldResponse.class).holdId();
+        mockMvc.perform(post(path + "/quote").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.subtotal", is(374625))).andExpect(jsonPath("$.total", is(381705)));
+        mockMvc.perform(post(path + "/order?total=381705").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("PENDING")));
+        mockMvc.perform(post(path + "/simulate?success=false").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("FAILED")));
+        mockMvc.perform(post(path + "/simulate?success=true").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("CONFIRMED")));
+        mockMvc.perform(get(seats)).andExpect(jsonPath("$.booked.length()", is(3)));
+        var booking = bookingRepository.findAll().getFirst();
+        assertThat(booking.getTotalPrice()).isEqualByComparingTo("3817.05");
+        mockMvc.perform(post("/api/bookings/" + booking.getId() + "/cancel").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(seats)).andExpect(jsonPath("$.booked.length()", is(0)))
+                .andExpect(jsonPath("$.held.length()", is(0)));
+        mockMvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$[0].state", is("REFUND_REQUIRED")));
+    }
+
+    @Test
     void screeningHoldsAreIndependentAndKeepMovieDetails() throws Exception {
         var screening = new com.bookit.backend.model.Screening("orbit", "Hindi", "2D", "Screen 1", null, null);
         List<Long> ids = new ArrayList<>();

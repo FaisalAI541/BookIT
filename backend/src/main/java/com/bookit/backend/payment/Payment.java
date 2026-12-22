@@ -16,6 +16,7 @@ class Payment {
     String mode;
     String state;
     String coupon;
+    String breakdown;
     long subtotal;
     long discount;
     long fee;

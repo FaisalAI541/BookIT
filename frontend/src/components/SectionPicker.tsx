@@ -1,7 +1,8 @@
 "use client";
 
 import { BowlPicker } from "./BowlPicker";
-import { sectionInventory, type SectionLayout } from "@/lib/venue";
+import { formatPrice } from "@/lib/format";
+import { seatBand, sectionInventory, type SectionLayout } from "@/lib/venue";
 import type { SeatMap } from "@/lib/types";
 
 const wing = "M105 33 C-24 82 -24 218 105 267 L145 237 C76 218 77 108 124 76 Z";
@@ -42,13 +43,15 @@ export function SectionPicker({ layout, title, price, map, selected, disabled, s
               const chosen = active === i;
               const locked = disabled || !available || available < selected.length;
               const [x, y] = positions[i];
+              const band = seatBand(map, i + 1);
+              const rate = band ? `${band.tier} · ${formatPrice(band.paise / 100)}` : formatPrice(price);
               const flip = i === 1 ? "translate(440 0) scale(-1 1)" : undefined;
               function choose() {
                 if (!locked && !chosen) onChange(numbers.slice(0, selected.length || 1));
               }
               return (
                 <g key={name} role="button" tabIndex={locked ? -1 : 0} aria-disabled={locked}
-                  aria-label={`${name}, ${available} available`} aria-pressed={chosen}
+                  aria-label={`${name}, ${available} available · ${rate}`} aria-pressed={chosen}
                   onClick={choose} onKeyDown={e => {
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); }
                   }}
@@ -64,7 +67,10 @@ export function SectionPicker({ layout, title, price, map, selected, disabled, s
               );
             })}
           </svg>
-          <figcaption className="pb-2 text-center text-xs text-slate-500 dark:text-slate-400">Illustrative layout · Section admission</figcaption>
+          <figcaption className="pb-2 text-center text-xs text-slate-500 dark:text-slate-400">{inventory.map(({name}, i) => {
+            const band = seatBand(map, i + 1);
+            return band && <span key={name} className="inline-block px-2 py-1">{name} · {band.tier} {formatPrice(band.paise / 100)}</span>;
+          })}</figcaption>
         </figure>
       )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">

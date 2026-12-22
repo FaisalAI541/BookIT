@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { bestGroup, blockInventory, sectionInventory, ticketLabels, venueLayout } from "../src/lib/venue";
+import { seatBand, ticketSubtotal, bestGroup, blockInventory, sectionInventory, ticketLabels, venueLayout } from "../src/lib/venue";
 import { seatPositions } from "../src/lib/bowlGeometry";
 
 test("venue routing respects cinema, stadium, indoor and open-air events", () => {
@@ -48,4 +48,17 @@ test("group selection avoids blocked seats, row boundaries and partial rows", ()
   block.free = new Set([33,37,241,245]);
   assert.equal(bestGroup([block],3),undefined);
   assert.equal(bestGroup([block],11),undefined);
+});
+
+test("section prices follow seat IDs across holds and both premium wings", () => {
+  const map = {totalSeats: 100, availableThrough: 80, held: [1], booked: [2],
+    pricing: {layout: "concert" as const, bands: [
+      {tier: "VIP", first: 1, last: 100, stride: 4, paise: 15002},
+      {tier: "Premium", first: 2, last: 100, stride: 2, paise: 12501},
+      {tier: "Regular", first: 3, last: 100, stride: 4, paise: 10001},
+    ]}};
+  const ids = sectionInventory("concert", map).map(zone => zone.numbers[0]);
+  assert.deepEqual(ids.map(n => seatBand(map, n)?.tier), ["VIP", "Premium", "Regular", "Premium"]);
+  assert.equal(ticketSubtotal(map, ids, 100.01), 500.05);
+  assert.equal(ticketSubtotal(map, [], 100.01), 0);
 });

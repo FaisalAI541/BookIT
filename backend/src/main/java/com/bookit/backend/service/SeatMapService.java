@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SeatMapService {
-    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked) {}
+    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked, SeatPricing pricing) {}
 
     private final EventRepository events;
     private final BookingRepository bookings;
@@ -77,6 +77,6 @@ public class SeatMapService {
             if (number > through) break;
             through++;
         }
-        return new SeatMap(event.getTotalSeats(), through, held, booked);
+        return new SeatMap(event.getTotalSeats(), through, held, booked, SeatPricing.forEvent(event));
     }
 }

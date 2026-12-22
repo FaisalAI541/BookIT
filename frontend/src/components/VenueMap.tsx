@@ -40,11 +40,11 @@ function arc(start: number, end: number, level: number) {
 
 const base = { x: 0, y: 0, zoom: 1 };
 
-export function VenueMap({ layout, title, blocks, active, zones, onOpen, price, selected, held, onSeat, preview }: {
+export function VenueMap({ layout, title, blocks, active, zones, onOpen, prices, selected, held, onSeat, preview }: {
   selected: number[]; held: number[]; onSeat: (id: number, code: number) => void;
   preview: (id: number) => void;
   layout: Bowl; title: string; blocks: Block[]; active: number | null;
-  zones: { name: string; available: number }[]; onOpen: (id: number) => void; price: string;
+  zones: { name: string; available: number }[]; onOpen: (id: number) => void; prices: string[];
 }) {
   // Batch seat dots by state. A 36k-seat plan needs only three paths per block.
   const dots = useMemo(() => {
@@ -124,7 +124,7 @@ export function VenueMap({ layout, title, blocks, active, zones, onOpen, price, 
             <path d="M251 125H449" stroke="#a5b4fc" strokeWidth="6" />
             <text x="350" y="94" fill="white" fontSize="22" fontWeight="700" letterSpacing="6" textAnchor="middle">STAGE</text>
             {[0, 2].map(i => (
-              <g key={i} {...target(i, `${zones[i].name}, ${zones[i].available} available · ${price}`)}>
+              <g key={i} {...target(i, `${zones[i].name}, ${zones[i].available} available · ${prices[i]}`)}>
                 <path d={i === 0 ? "M263 144H437L504 221H196Z" : "M194 230H506Q506 336 350 343Q194 336 194 230Z"}
                   fill={!zones[i].available ? "#64748b" : zoneColor(layout, i)} stroke={active === i ? "#facc15" : "none"} strokeWidth="6"/>
                 <text x="350" y={i === 0 ? 192 : 288} textAnchor="middle" fontWeight="700" fontSize="23" fill="white">{zones[i].name}</text>
@@ -136,7 +136,7 @@ export function VenueMap({ layout, title, blocks, active, zones, onOpen, price, 
           const { section, code, name, free, seats } = block;
           const { a, b, center, tier } = blockShape(layout, block);
           const [x, y] = point(center, tier + .5);
-          const label = `${name} ${code}, ${free.size ? free.size + " available" : "sold out"} · ${price}`;
+          const label = `${name} ${code}, ${free.size ? free.size + " available" : "sold out"} · ${prices[section]}`;
           const large = block.plan.width > 10;
           const color = large && tier ? ["#4263c9", "#047a58", "#bd5725", "#93378c"][section] : zoneColor(layout, section);
           const marked = large && selected.some(id=>seats.includes(id));
@@ -165,7 +165,7 @@ export function VenueMap({ layout, title, blocks, active, zones, onOpen, price, 
                 const busy = heldSet.has(p.id);
                 if (!detailed && !chosen && Math.abs(p.x-x)<20 && Math.abs(p.y-y)<11) return null;
                 const status = chosen ? "Selected" : busy ? "Held" : available ? "Available" : "Unavailable";
-                const info = `Block ${code} · ${p.label} · ${status} · ${price}`;
+                const info = `Block ${code} · ${p.label} · ${status} · ${prices[section]}`;
                 return (
                   <g key={p.id} transform={`translate(${p.x} ${p.y})`} pointerEvents={detailed ? "auto" : "none"}
                     className={detailed ? "cursor-pointer hover:brightness-125" : ""}

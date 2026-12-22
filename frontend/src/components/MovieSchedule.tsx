@@ -114,7 +114,7 @@ function Timetable({events, id, browse, now}: {now: number; events: EventRespons
             const body = <>
               <strong className="block text-lg">{clock.format(new Date(show.eventDate))}</strong>
               <span className="block">{show.screening!.language} · {show.screening!.projection}</span>
-              <span className="block">{show.screening!.auditorium} · {formatPrice(show.price)}</span>
+              <span className="block">{show.screening!.auditorium} · From {formatPrice(show.price)}</span>
               <span className="mt-2 block font-semibold">{sold ? "Sold out" : low ? show.availableSeats + " left" : "Available"}</span>
             </>;
             const style = "rounded-xl border p-3 text-center text-xs leading-5 ";

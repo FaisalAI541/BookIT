@@ -61,6 +61,10 @@ export interface CreateEventRequest {
 }
 
 export interface SeatMap {
+  pricing?: {
+    layout: "stage" | "screen" | "concert" | "stadium" | "grounds" | "admission";
+    bands: {tier: string; first: number; last: number; stride: number; paise: number}[];
+  };
   totalSeats: number;
   availableThrough: number;
   held: number[];
@@ -99,6 +103,7 @@ export interface Payment {
   createdAt: string;
   mode: "demo" | "razorpay" | "free" | "disabled";
   state: "DRAFT" | "PENDING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "REFUND_REQUIRED" | "PARTIAL_REFUND" | "REFUNDED" | "CANCELLED";
+  breakdown?: string | null;
   subtotal: number;
   discount: number;
   coupon: string;

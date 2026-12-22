@@ -216,7 +216,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
             <h1>{featuredEvent?.title ?? "Discover live events"}</h1>
             {featuredEvent && <>
               <p className="text-sm text-white/90">{featuredEvent.venue} · {formatEventDate(featuredEvent.eventDate)}</p>
-              <Link className="feature-action" href={`/${featuredEvent.screening ? "movies" : "events"}/${featuredEvent.id}`}>Book tickets · {formatPrice(featuredEvent.price)} <span>↗</span></Link>
+              <Link className="feature-action" href={`/${featuredEvent.screening ? "movies" : "events"}/${featuredEvent.id}`}>Book tickets · From {formatPrice(featuredEvent.price)} <span>↗</span></Link>
             </>}
           </div>
         </section>

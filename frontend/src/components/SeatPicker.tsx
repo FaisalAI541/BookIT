@@ -1,6 +1,7 @@
 "use client";
 
-import { seatLabel, rowLabel, seatsPerRow } from "@/lib/format";
+import { seatBand } from "@/lib/venue";
+import { formatPrice, seatLabel, rowLabel, seatsPerRow } from "@/lib/format";
 import type { SeatMap } from "@/lib/types";
 
 const states = {
@@ -52,15 +53,23 @@ export function SeatPicker({ front, map, selected, disabled, signedIn, onChange 
         <span className="relative top-3 text-[10px] font-bold tracking-[.32em] text-indigo-800 dark:text-indigo-200">{front.toUpperCase()}</span>
       </div>
       <div className="-mx-2 max-w-[34rem] sm:mx-auto">
-        {Array.from({ length: rows }, (_, row) => (
-          <div key={row} className={`grid grid-cols-[1.4rem_repeat(4,1fr)_minmax(.75rem,.8fr)_repeat(4,1fr)_1.4rem] items-center text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 ${row && row % 5 === 0 ? "mt-5" : ""}`}>
+        {Array.from({ length: rows }, (_, row) => {
+          const band = seatBand(map, row * seatsPerRow + 1);
+          const label = band && `${band.tier} · ${formatPrice(band.paise / 100)}`;
+          return <div key={row}>
+          {band?.first === row * seatsPerRow + 1 && (
+            <div className="mb-2 mt-5 flex items-center gap-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="h-px flex-1 bg-current opacity-20" />{label}<span className="h-px flex-1 bg-current opacity-20" />
+            </div>
+          )}
+          <div className={`grid grid-cols-[1.4rem_repeat(4,1fr)_minmax(.75rem,.8fr)_repeat(4,1fr)_1.4rem] items-center text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 ${row && row % 5 === 0 ? "mt-5" : ""}`}>
             <span>{rowLabel(row)}</span>
             {Array.from({ length: Math.min(seatsPerRow, map.totalSeats - row * seatsPerRow) }, (_, col) => {
               const n = row * seatsPerRow + col + 1;
               const chosen = selected.includes(n);
               const status = chosen ? "Selected" : held.has(n) ? "Held" : n > map.availableThrough || booked.has(n) ? "Unavailable" : "Available";
               return (
-                <button key={n} type="button" aria-label={`${seatLabel(n)}, ${status}`} aria-pressed={chosen}
+                <button key={n} type="button" aria-label={`${seatLabel(n)}, ${status}, ${label ?? ""}`} aria-pressed={chosen}
                   disabled={disabled || (!chosen && (status !== "Available" || selected.length >= 10))}
                   onClick={() => onChange(chosen ? selected.filter(id => id !== n) : [...selected, n].sort((a, b) => a - b))}
                   className={`group grid h-10 scroll-mt-32 scroll-mb-28 place-items-center rounded-lg sm:h-12 ${col === 4 ? "col-start-7" : ""} ${states[status]}`}>
@@ -77,7 +86,8 @@ export function SeatPicker({ front, map, selected, disabled, signedIn, onChange 
             })}
             <span aria-hidden="true" className="col-start-11">{rowLabel(row)}</span>
           </div>
-        ))}
+          </div>;
+        })}
       </div>
     </section>
   );

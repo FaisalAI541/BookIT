@@ -67,7 +67,7 @@ export function EventCard({ event, catalogQuery, bookmark }: { bookmark?: number
             {meta.label} &middot; {city}
           </p>
           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-            {event.screening && "From "}{formatPrice(event.price)}
+            From {formatPrice(event.price)}
           </p>
         </div>
       </Link>

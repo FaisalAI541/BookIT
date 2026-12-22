@@ -51,7 +51,7 @@ export async function downloadTicket(event: EventResponse, p: Payment) {
   let y = 460;
   const details = [event.title, formatEventDate(event.eventDate), event.venue,
     event.screening && [event.screening.auditorium,event.screening.language,event.screening.projection].join(" · "),
-    seats(event,p), "Total  " + money(p.total), "Reference  " + p.paymentId, "For testing only. No admission or real charge."];
+    seats(event,p), p.breakdown, "Total  " + money(p.total), "Reference  " + p.paymentId, "For testing only. No admission or real charge."];
   for (const value of details) {
     if (!value) continue;
     ctx.fillStyle = "#101829";

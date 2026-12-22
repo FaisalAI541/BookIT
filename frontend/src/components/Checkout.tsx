@@ -128,7 +128,7 @@ function Order({id, token}: {id:string;token:string}) {
           <button disabled={busy || !coupon.trim()} className={secondary}>{p.coupon?"Remove":"Apply"}</button>
         </form>}
         <dl className="space-y-3 text-sm tabular-nums">
-          {[[p.numbers.length+" × "+money(p.subtotal/p.numbers.length),p.subtotal],["Convenience fee",p.fee],["GST on fee (18%)",p.tax],
+          {[[p.breakdown ?? "Tickets",p.subtotal],["Convenience fee",p.fee],["GST on fee (18%)",p.tax],
             ...(p.discount ? [[p.coupon,-p.discount]] : [])].map(([label,value])=>
               <div className="flex justify-between" key={label}><dt>{label}</dt><dd>{money(Number(value))}</dd></div>)}
           <div className="flex justify-between border-t border-slate-300 pt-4 text-lg font-bold"><dt>Total</dt><dd>{money(p.total)}</dd></div>
