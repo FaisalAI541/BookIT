@@ -15,6 +15,7 @@ export const CATEGORY_LIST: EventCategory[] = [
   "CONCERT",
   "COMEDY",
   "SPORTS",
+  "MOVIE",
   "THEATRE",
   "TECH",
   "OTHER",
@@ -50,6 +51,16 @@ export const CATEGORY_META: Record<EventCategory, CategoryMeta> = {
     accentGlow: "bg-emerald-300/30",
     badgeClass: "bg-emerald-500/20 text-emerald-100 border-emerald-300/30",
     tagline: "MATCHDAY",
+  },
+  MOVIE: {
+    key: "MOVIE",
+    label: "Movie",
+    pluralLabel: "Movies",
+    shortTag: "Movies",
+    posterGradient: "from-red-600 via-rose-800 to-slate-950",
+    accentGlow: "bg-rose-400/30",
+    badgeClass: "bg-red-500/20 text-red-100 border-red-300/30",
+    tagline: "CINEMA",
   },
   THEATRE: {
     key: "THEATRE",
@@ -121,27 +132,55 @@ export function getPosterMonogram(title: string): string {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+const seededPosters = new Map<string, string>([
+  ["the last orbit", "/images/events/orbit.svg"],
+  ["arijit singh live in concert", "/images/concert-arena.webp"],
+  ["coldplay: music of the spheres", "/images/events/coldplay.webp"],
+  ["prateek kuhad — silhouettes tour", "/images/concert-indie.webp"],
+  ["diljit dosanjh — dil-luminati", "/images/events/diljit.webp"],
+  ["anuv jain — acoustic evenings", "/images/events/anuv.webp"],
+  ["zakir khan — papa yaar live", "/images/comedy-standup.webp"],
+  ["samay raina unfiltered", "/images/events/samay.webp"],
+  ["abhishek upmanyu — toxic", "/images/events/upmanyu.webp"],
+  ["kenny sebastian — professor of tomfoolery", "/images/events/kenny.webp"],
+  ["anubhav singh bassi — kisi ko batana mat", "/images/events/bassi.webp"],
+  ["rcb vs csk — t20 derby", "/images/sports-cricket.webp"],
+  ["mumbai indians vs kkr", "/images/events/mumbai-kkr.webp"],
+  ["sunrisers vs delhi capitals", "/images/events/sunrisers-delhi.webp"],
+  ["pro kabaddi — bengaluru bulls home leg", "/images/events/kabaddi.webp"],
+  ["mughal-e-azam: the musical", "/images/events/mughal.webp"],
+  ["hamilton — touring showcase", "/images/events/hamilton.webp"],
+  ["the phantom of the opera — gala", "/images/theatre-musical.webp"],
+  ["mahabharata: an epic retelling", "/images/events/mahabharata.webp"],
+  ["spring boot & microservices live", "/images/events/spring-boot.webp"],
+  ["kafka & distributed systems summit", "/images/events/kafka.webp"],
+  ["ai builders night & demo day", "/images/tech-summit.webp"],
+  ["cloud native & kubernetes con", "/images/events/kubernetes.webp"],
+]);
+
 export function getEventPosterImage(title: string, category?: string | null): string {
-  const lower = title.toLowerCase();
+  const lower = title.trim().toLowerCase();
+  const poster = seededPosters.get(lower);
+  if (poster) return poster;
   const normalized = normalizeCategory(category);
 
   if (normalized === "CONCERT") {
     if (lower.includes("prateek") || lower.includes("anuv") || lower.includes("acoustic")) {
-      return "/images/concert-indie.jpg";
+      return "/images/concert-indie.webp";
     }
-    return "/images/concert-arena.jpg";
+    return "/images/concert-arena.webp";
   }
   if (normalized === "COMEDY") {
-    return "/images/comedy-standup.jpg";
+    return "/images/comedy-standup.webp";
   }
   if (normalized === "SPORTS") {
-    return "/images/sports-cricket.jpg";
+    return "/images/sports-cricket.webp";
   }
-  if (normalized === "THEATRE") {
-    return "/images/theatre-musical.jpg";
+  if (normalized === "THEATRE" || normalized === "MOVIE") {
+    return "/images/theatre-musical.webp";
   }
   if (normalized === "TECH") {
-    return "/images/tech-summit.jpg";
+    return "/images/tech-summit.webp";
   }
-  return "/images/concert-arena.jpg";
+  return "/images/concert-arena.webp";
 }

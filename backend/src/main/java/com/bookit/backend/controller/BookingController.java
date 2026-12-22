@@ -27,10 +27,17 @@ public class BookingController {
         this.bookingService = bookingService;
     }
 
+    @org.springframework.beans.factory.annotation.Value("${app.booking.legacy-direct:false}")
+    private boolean legacyDirect;
+
     @PostMapping
     public ResponseEntity<BookingResponse> createBooking(
             @Valid @RequestBody CreateBookingRequest request,
             @AuthenticationPrincipal User currentUser) {
+        requireUser(currentUser);
+        if (!legacyDirect) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "Use the checkout flow");
+        }
         BookingResponse created = bookingService.createBooking(request, requireUser(currentUser));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

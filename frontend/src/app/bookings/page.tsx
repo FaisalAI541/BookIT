@@ -1,14 +1,17 @@
 "use client";
 
+import { EntryPass } from "@/components/EntryPass";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { ApiError, bookingsApi } from "@/lib/api";
+import { ApiError, bookingsApi, eventsApi } from "@/lib/api";
+import { ticketLabels, venueLayout } from "@/lib/venue";
 import { formatEventDate, formatPrice } from "@/lib/format";
 import type { BookingResponse } from "@/lib/types";
 
 export default function BookingsPage() {
   const { user, token, loading: authLoading } = useAuth();
+  const [layouts, setLayouts] = useState(new Map<number, {layout: ReturnType<typeof venueLayout>; capacity: number; screen?: string}>());
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +54,12 @@ export default function BookingsPage() {
     }
 
     fetchInitial();
+    // Booking records only include the venue, so resolve the category from the catalog.
+    eventsApi.list().then(events => {
+      if (active) setLayouts(new Map(events.map(event => [event.id, {layout:venueLayout(event), capacity:event.totalSeats, screen:event.screening?.auditorium}])));
+    }).catch(() => {
+      // Ticket counts and booking controls remain available without the catalog.
+    });
     return () => {
       active = false;
     };
@@ -66,7 +75,8 @@ export default function BookingsPage() {
       const updated = await bookingsApi.cancel(bookingId, token);
       setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to cancel booking");
+      setError(err instanceof ApiError && err.status === 409 ? "Already checked in. Refresh your bookings." :
+        err instanceof ApiError ? err.message : "Failed to cancel booking");
     } finally {
       setCancellingId(null);
     }
@@ -113,6 +123,7 @@ export default function BookingsPage() {
             Track your confirmed tickets or cancel reservations to release seats back immediately.
           </p>
         </div>
+        <Link href="/payments" className="ml-auto font-semibold text-rose-600 dark:text-rose-400">Tickets &amp; payments →</Link>
         <button
           type="button"
           onClick={loadBookings}
@@ -167,7 +178,7 @@ export default function BookingsPage() {
                         : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                     }`}
                   >
-                    {booking.status}
+                    {booking.checkedInAt ? "CHECKED IN" : booking.status}
                   </span>
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Booking #{booking.id}
@@ -182,21 +193,27 @@ export default function BookingsPage() {
                 </Link>
 
                 <p className="text-sm text-slate-600 dark:text-slate-300">
-                  {booking.venue} &middot; {formatEventDate(booking.eventDate)}
+                  {booking.venue} {layouts.get(booking.eventId)?.screen} &middot; {formatEventDate(booking.eventDate)}
                 </p>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {booking.seats} seat{booking.seats === 1 ? "" : "s"} &middot; Booked{" "}
+                  {booking.seats} ticket{booking.seats === 1 ? "" : "s"} {booking.seatNumbers?.length && layouts.has(booking.eventId)
+                    ? " · " + ticketLabels(layouts.get(booking.eventId)!.layout, booking.seatNumbers, layouts.get(booking.eventId)!.capacity) : null} &middot; Booked{" "}
                   {formatEventDate(booking.createdAt)}
                   {booking.cancelledAt ? ` · Cancelled ${formatEventDate(booking.cancelledAt)}` : ""}
                 </p>
+                {booking.checkedInAt ? (
+                  <p className="text-sm font-semibold">Checked in {formatEventDate(booking.checkedInAt)}</p>
+                ) : booking.status === "CONFIRMED" && (
+                  <EntryPass id={booking.id} seats={booking.seats} token={token} />
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
                 <span className="text-xl font-bold text-slate-900 dark:text-white">
                   {formatPrice(booking.totalPrice)}
                 </span>
-                {booking.status === "CONFIRMED" && (
+                {booking.status === "CONFIRMED" && !booking.checkedInAt && (
                   <button
                     type="button"
                     disabled={cancellingId === booking.id}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { AuthProvider } from "@/components/AuthProvider";
+import { ThemeProvider } from "next-themes";
 import { Navbar } from "@/components/Navbar";
 import "./globals.css";
 
@@ -23,11 +24,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang="en"
+      lang="en" suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-        <AuthProvider>
+        <ThemeProvider attribute="class" defaultTheme="system" storageKey="bookit.theme" enableSystem><AuthProvider>
           <Suspense
             fallback={
               <header className="h-16 border-b border-slate-200/80 bg-white/85 dark:border-slate-800 dark:bg-slate-950/85" />
@@ -35,13 +36,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           >
             <Navbar />
           </Suspense>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
             {children}
           </main>
           <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-            BookIt — Real-time ticketing powered by Spring Boot, PostgreSQL, Redis &amp; Kafka
+            BookIt · Discover live events and book tickets
           </footer>
-        </AuthProvider>
+        </AuthProvider></ThemeProvider>
       </body>
     </html>
   );

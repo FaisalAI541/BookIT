@@ -15,7 +15,8 @@ public record CreateEventRequest(
         @NotNull(message = "Event date is required") @Future(message = "Event date must be in the future") LocalDateTime eventDate,
         @NotNull(message = "Total seats is required") @Min(value = 1, message = "Total seats must be at least 1") Integer totalSeats,
         @NotNull(message = "Price is required") @DecimalMin(value = "0.00", message = "Price cannot be negative") BigDecimal price,
-        String category
+        String category,
+        @jakarta.validation.Valid com.bookit.backend.model.Screening screening
 ) {
     public CreateEventRequest(
             String title,
@@ -24,6 +25,6 @@ public record CreateEventRequest(
             LocalDateTime eventDate,
             Integer totalSeats,
             BigDecimal price) {
-        this(title, description, venue, eventDate, totalSeats, price, "OTHER");
+        this(title, description, venue, eventDate, totalSeats, price, "OTHER", null);
     }
 }

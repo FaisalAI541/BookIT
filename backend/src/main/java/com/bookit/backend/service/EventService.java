@@ -8,6 +8,8 @@ import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.repository.EventRepository;
 import java.util.List;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +42,30 @@ public class EventService {
                 request.price(),
                 request.category()
         );
-        Event saved = eventRepository.save(event);
+        if (request.screening() != null) {
+            if (!"MOVIE".equals(event.getCategory())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only movies can have screening details");
+            }
+            String venue = request.venue().trim();
+            int separator = venue.lastIndexOf(',');
+            if (separator < 1 || venue.substring(separator + 1).isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter the cinema and city separated by a comma");
+            }
+            event.setVenue(venue.substring(0, separator).trim() + ", " + venue.substring(separator + 1).trim());
+            event.setScreening(request.screening());
+        }
+        Event saved;
+        try {
+            // The database arbitrates concurrent admin submissions for the same screen.
+            saved = eventRepository.saveAndFlush(event);
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getCause() instanceof ConstraintViolationException violation
+                    && violation.getConstraintName() != null
+                    && violation.getConstraintName().toLowerCase(java.util.Locale.ROOT).contains("uk_screening_slot")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This screen already has a show at that time");
+            }
+            throw ex;
+        }
         CacheInvalidation.evictEventAfterCommit(eventCache, saved.getId());
         return EventResponse.from(saved);
     }
@@ -99,7 +124,8 @@ public class EventService {
                 effectiveAvailable,
                 event.price(),
                 event.category(),
-                event.createdAt()
+                event.createdAt(),
+                event.screening()
         );
     }
 }

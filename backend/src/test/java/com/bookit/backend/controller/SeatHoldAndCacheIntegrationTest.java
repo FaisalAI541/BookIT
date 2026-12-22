@@ -134,6 +134,57 @@ class SeatHoldAndCacheIntegrationTest {
     }
 
     @Test
+    void arenaCheckoutCanRetryAndCancelWithoutLosingSeats() throws Exception {
+        String token = "Bearer " + aliceToken;
+        String seats = "/api/events/" + event.getId() + "/seats";
+        mockMvc.perform(get(seats)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricing.layout", is("concert")))
+                .andExpect(jsonPath("$.pricing.bands[0].paise", is(149850)));
+        var request = new CreateSeatHoldRequest(event.getId(), 3, List.of(1, 3, 4));
+        var response = mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        String path = "/api/payments/" + objectMapper.readValue(response.getContentAsString(), SeatHoldResponse.class).holdId();
+        mockMvc.perform(post(path + "/quote").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.subtotal", is(374625))).andExpect(jsonPath("$.total", is(381705)));
+        mockMvc.perform(post(path + "/order?total=381705").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("PENDING")));
+        mockMvc.perform(post(path + "/simulate?success=false").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("FAILED")));
+        mockMvc.perform(post(path + "/simulate?success=true").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.state", is("CONFIRMED")));
+        mockMvc.perform(get(seats)).andExpect(jsonPath("$.booked.length()", is(3)));
+        var booking = bookingRepository.findAll().getFirst();
+        assertThat(booking.getTotalPrice()).isEqualByComparingTo("3817.05");
+        mockMvc.perform(post("/api/bookings/" + booking.getId() + "/cancel").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(seats)).andExpect(jsonPath("$.booked.length()", is(0)))
+                .andExpect(jsonPath("$.held.length()", is(0)));
+        mockMvc.perform(get("/api/payments").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$[0].state", is("REFUND_REQUIRED")));
+    }
+
+    @Test
+    void screeningHoldsAreIndependentAndKeepMovieDetails() throws Exception {
+        var screening = new com.bookit.backend.model.Screening("orbit", "Hindi", "2D", "Screen 1", null, null);
+        List<Long> ids = new ArrayList<>();
+        for (int hour : List.of(12, 16)) {
+            Event show = new Event("Orbit", "", "Cinema, Mumbai", LocalDateTime.now().plusDays(2).withHour(hour),
+                    12, BigDecimal.TEN, "MOVIE");
+            show.setScreening(screening);
+            ids.add(eventRepository.save(show).getId());
+        }
+        createHold(aliceToken, ids.get(0), 2);
+        for (Long id : ids) {
+            mockMvc.perform(get("/api/events/" + id))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.screening.releaseKey", is("orbit")))
+                    .andExpect(jsonPath("$.screening.auditorium", is("Screen 1")))
+                    .andExpect(jsonPath("$.availableSeats", is(id.equals(ids.get(0)) ? 10 : 12)));
+        }
+    }
+
+    @Test
     void holdEndpointsRequireAuthentication() throws Exception {
         CreateSeatHoldRequest request = new CreateSeatHoldRequest(event.getId(), 2);
 
@@ -293,6 +344,48 @@ class SeatHoldAndCacheIntegrationTest {
         assertThat(events.get(0).userEmail()).isEqualTo("alice@example.com");
         assertThat(events.get(1).eventType()).isEqualTo(BookingEventType.BOOKING_CANCELLED);
         assertThat(events.get(1).bookingId()).isEqualTo(bookingId);
+    }
+
+    @Test
+    void selectedSeatsStayReservedAcrossLegacyBookingAndReopenOnCancellation() throws Exception {
+        var id = event.getId();
+        var numbers = List.of(9, 10);
+        var hold = seatHoldService.createHold(new CreateSeatHoldRequest(id, 2, numbers), alice);
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.held.length()", is(2)));
+
+        mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 2, null, numbers)))).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 7)))).andExpect(status().isCreated());
+
+        var result = mockMvc.perform(post("/api/bookings").header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateBookingRequest(id, 2, hold.holdId())))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.seatNumbers[0]", is(9))).andReturn();
+        long bookingId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(jsonPath("$.booked.length()", is(9)));
+        mockMvc.perform(post("/api/bookings/" + bookingId + "/cancel")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/events/" + id + "/seats")).andExpect(jsonPath("$.booked.length()", is(7)));
+        assertThat(seatHoldService.createHold(new CreateSeatHoldRequest(id, 2, numbers), bob).seatNumbers()).isEqualTo(numbers);
+    }
+
+    @Test
+    void duplicateNumbersAreRejectedAndReleasedSeatsCanBeHeldAgain() throws Exception {
+        var id = event.getId();
+        mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
+                        new CreateSeatHoldRequest(id, 2, List.of(1, 1))))).andExpect(status().isBadRequest());
+        var request = new CreateSeatHoldRequest(id, 1, List.of(2));
+        var hold = seatHoldService.createHold(request, alice);
+        mockMvc.perform(post("/api/holds").header(HttpHeaders.AUTHORIZATION, "Bearer " + bobToken)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict());
+        seatHoldService.releaseHold(hold.holdId(), alice);
+        assertThat(seatHoldService.createHold(request, bob).seatNumbers()).containsExactly(2);
     }
 
     @Test

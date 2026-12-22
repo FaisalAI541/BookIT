@@ -19,8 +19,8 @@
 
 ## 2. Workflow & User Preferences
 
-- **Branching model:** Always do new work on a **new feature branch** (e.g., `feat/...`), push that branch, merge into `main` with `--no-ff`, and push `main`. Never commit directly to `main`.
-- **Git command preference:** The user previously asked to run `git` commands themselves (occasionally approving the agent to run them when explicitly saying "do it"). Confirm before running git push/merge unless explicitly instructed.
+- **Branching model:** Keep all UI and feature work on one long-lived branch, `develop`. Reuse it across tasks. Never commit directly to `main`.
+- **Git workflow:** The user prefers to handle Git commands. Wait for explicit instructions before pushing or merging. When approved, merge `develop` into `main` with `--no-ff`.
 - **Local Java path (macOS):** Default shell `java` may not resolve automatically; use:
   ```zsh
   JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
@@ -28,6 +28,19 @@
 - **Node/npm versions:** Node `v26.15.0`, npm `11.21.3`.
 
 ---
+
+### Current work on develop
+
+- BookIt-managed events expose a public seat map at `GET /api/events/{id}/seats`. The UI groups seat numbers into eight-seat rows. Existing inventory without assigned numbers occupies the back of the layout.
+- Holds and direct bookings accept an optional `seatNumbers` list. Selection is checked under the event lock. Confirmed seat numbers appear in booking history. Quantity-only clients receive automatic seat assignments.
+
+
+- Browse by city, category, availability or saved shows. Sort results by date or price. Small screens support horizontal swiping in category rows.
+- Hearts store event IDs under `bookit.savedShows` in browser local storage, shared across accounts on the same browser profile. No backend changes.
+- Seat controls enforce whole numbers and show the price calculation. The existing hold and booking APIs remain unchanged.
+- Production build and Chrome smoke checks passed with sample API responses. Verify live hold, checkout and cancellation with PostgreSQL, Redis and Kafka before release.
+- Catalog filters live in the URL. Search, city, category, availability, saved-only mode and sort order survive refresh and return navigation from event details. Chrome verified both return paths against sample events.
+- Next UI priorities include unique event posters and booking confirmation feedback.
 
 ## 3. Past — Development History (Chronological)
 
@@ -175,9 +188,9 @@ BookIt/
 - `theatre-musical.jpg` — `THEATRE`
 - `tech-summit.jpg` — `TECH`
 
-> **Note:** Currently `EventCard` renders standard `<img>` tags (`eslint-disable-next-line @next/next/no-img-element`) with local files from `public/images/` (each ~600–900 KB). Good future optimization: compress/resize to WebP or switch to `next/image`.
+The catalog, spotlight and detail header use `next/image` with responsive sizing. Cards crop the original 2:3 posters to 4:5.
 
-### Verification Status (Latest)
+### Verification Status (Previous main baseline)
 - **Backend tests:** `JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home backend/mvnw -f backend/pom.xml -o test` → **27 run, 0 failures, 0 errors**.
 - **Frontend lint:** `npm --prefix frontend run lint` → **0 errors, 0 warnings**.
 - **Frontend types & build:** `tsc -p frontend/tsconfig.json --noEmit` → **0 errors**; `npm --prefix frontend run build` → passed (all 9 routes compiled & prerendered). *(Re-run `npm run build` after any `frontend/` edit, since `frontend/` was updated after the initial build check.)*
@@ -187,13 +200,13 @@ BookIt/
 
 ## 5. Future — Recommended Next Steps
 
-Prioritized ideas for Codex to tackle next (each on its own `feat/...` branch):
+Prioritized ideas for Codex to tackle next on `develop`:
 
 ### High Value / Product Features
-1. **Interactive Seat Selection Map:** Replace numeric seat count with a real venue layout (rows A–J, seat states: available / held / booked, tiered pricing e.g. Silver / Gold / VIP). Requires `Seat` / `EventSeat` entity and per-seat Redis locks.
+1. **Venue-specific seating:** Extend the numbered seat map with custom venue layouts and pricing tiers.
 2. **Event Editing & Server-Side Pagination/Filtering:** Add `PUT /api/events/{id}` (`ADMIN`) and query params (`?category=&city=&q=&page=&size=`) on `GET /api/events`, updating `/admin` to support editing.
-3. **Unique Posters & Image Upload:** Add `imageUrl` on `Event`, support uploading/linking custom posters, and optimize images in `frontend/public/images/` (convert to smaller WebP files and switch to `next/image`).
-4. **Horizontal Carousels & Polish:** Convert BookMyShow category rows into scrollable horizontal carousels with left/right arrows, skeleton shimmer improvements, and toast notifications instead of inline banners.
+3. **Unique Posters & Image Upload:** Add `imageUrl` on `Event`, support uploading/linking custom posters, and optimize images in `frontend/public/images/` (convert to smaller WebP files).
+4. **Horizontal Carousels & Polish:** Add arrow controls to scrollable rows, skeleton shimmer improvements, and toast notifications instead of inline banners.
 5. **Booking Confirmation & Payment Sandbox:** Integrate a mock/Stripe test-mode checkout step between seat hold (`POST /api/holds`) and booking confirmation (`POST /api/bookings`).
 
 ### Backend Reliability & Production Readiness

@@ -209,19 +209,16 @@ The web app starts on `http://localhost:3000`.
 - `DELETE /api/holds/{holdId}` — Release an active seat hold early (hold owner or `ADMIN`)
 
 ### Bookings (Authenticated)
-- `POST /api/bookings` — Book seats for an event using a pessimistic row lock (`409 Conflict` if insufficient unheld seats, expired hold, or past event). Pass optional `holdId` to convert an active hold into a confirmed booking.
-  ```json
-  {
-    "eventId": 1,
-    "seats": 2,
-    "holdId": "optional-hold-uuid"
-  }
-  ```
+- Confirm a hold through [test checkout](docs/CHECKOUT.md). The legacy direct `POST /api/bookings` endpoint is disabled by default.
 - `GET /api/bookings/me` — List bookings for the current authenticated user
 - `GET /api/bookings/{id}` — Get a booking by ID (booking owner or `ADMIN`)
-- `POST /api/bookings/{id}/cancel` — Cancel a booking and restore `availableSeats` idempotently (booking owner or `ADMIN`)
+- `POST /api/bookings/{id}/cancel` — Cancel a booking and restore `availableSeats` idempotently before check-in (booking owner or `ADMIN`)
 
 ---
+
+## Demo entry and attendance
+
+Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. Staff can open [the scanner](http://localhost:3000/entry). Admins can select **Check in guests** next to a show in the admin dashboard. See the [entry guide](docs/ENTRY.md) for permissions, database setup and admission rules.
 
 ## Roadmap
 - [x] Docker Compose setup (PostgreSQL + Redis)
@@ -232,3 +229,4 @@ The web app starts on `http://localhost:3000`.
 - [x] Redis caching & temporary seat locks
 - [x] Kafka booking event producer & consumer
 - [x] Next.js + React + TypeScript frontend
+- [x] Single-use QR passes, staff check-in and attendance counts

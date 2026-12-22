@@ -298,4 +298,99 @@ class BookingIntegrationTest {
                         && b.getStatus() == BookingStatus.CONFIRMED)
                 .hasSize(5);
     }
+
+    @Autowired
+    private com.bookit.backend.service.EntryService entry;
+
+    private String pass(long id) throws Exception {
+        var response = mockMvc.perform(post("/api/bookings/{id}/pass", id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state", is("VALID")))
+                .andReturn().getResponse();
+        return objectMapper.readTree(response.getContentAsString()).path("code").asString();
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder scan(
+            long event, String code, String token) throws Exception {
+        return post("/api/entry/scan").contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .content(objectMapper.writeValueAsString(java.util.Map.of("eventId", event, "code", code)));
+    }
+
+    @Test
+    void onlyOwnerGetsPassAndOnlyStaffCanAdmitOnceForTheRightEvent() throws Exception {
+        long event = futureEvent.getId();
+        long id = bookingService.createBooking(new CreateBookingRequest(event, 3), alice).id();
+        String code = pass(id);
+        assertThat(pass(id)).isEqualTo(code);
+        var staff = userRepository.save(new User("Gate", "gate@example.org", "unused", Role.STAFF));
+        String staffToken = jwtService.generateToken(staff);
+        for (String token : List.of(bobToken, adminToken, staffToken)) {
+            mockMvc.perform(post("/api/bookings/{id}/pass", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(post("/api/entry/scan")).andExpect(status().isUnauthorized());
+        mockMvc.perform(scan(event, code, aliceToken)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/entry/attendance").header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(scan(event, "bad", staffToken)).andExpect(status().isBadRequest());
+        mockMvc.perform(scan(event, java.util.UUID.randomUUID().toString(), staffToken))
+                .andExpect(jsonPath("$.state", is("INVALID")));
+        mockMvc.perform(scan(event + 1, code, staffToken)).andExpect(jsonPath("$.state", is("WRONG_EVENT")));
+        mockMvc.perform(scan(event, code, staffToken)).andExpect(jsonPath("$.state", is("ADMITTED")))
+                .andExpect(jsonPath("$.seats", is(3))).andExpect(jsonPath("$.checkedInAt", notNullValue()));
+        mockMvc.perform(scan(event, code, adminToken)).andExpect(jsonPath("$.state", is("ALREADY_USED")))
+                .andExpect(jsonPath("$.seats", is(0)));
+        mockMvc.perform(post("/api/bookings/{id}/cancel", id).header(HttpHeaders.AUTHORIZATION, "Bearer " + aliceToken))
+                .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/entry/attendance").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(jsonPath("$[0].admitted", is(3))).andExpect(jsonPath("$[0].confirmed", is(3)));
+    }
+
+    @Test
+    void printedPassStopsWorkingAfterCancellationOrExpiry() throws Exception {
+        long event = futureEvent.getId();
+        long id = bookingService.createBooking(new CreateBookingRequest(event, 2), alice).id();
+        String code = pass(id);
+        bookingService.cancelBooking(id, alice);
+        mockMvc.perform(scan(event, code, adminToken)).andExpect(jsonPath("$.state", is("CANCELLED")));
+        String next = pass(bookingService.createBooking(new CreateBookingRequest(event, 2), alice).id());
+        assertThat(next).isNotEqualTo(code);
+        futureEvent.setEventDate(LocalDateTime.now().minusHours(7));
+        eventRepository.save(futureEvent);
+        mockMvc.perform(scan(event, next, adminToken)).andExpect(jsonPath("$.state", is("EXPIRED")));
+    }
+
+    @Test
+    void concurrentGatesAndCancellationHaveExactlyOneWinner() throws Exception {
+        long event = futureEvent.getId();
+        long id = bookingService.createBooking(new CreateBookingRequest(event, 2), alice).id();
+        var code = java.util.UUID.fromString(pass(id));
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(3)) {
+            var scans = new ArrayList<Future<Boolean>>();
+            for (int i = 0; i < 2; i++) {
+                scans.add(pool.submit(() -> {
+                    start.await();
+                    return entry.scan(event, code, admin).seats() == 2;
+                }));
+            }
+            var cancelled = pool.submit(() -> {
+                start.await();
+                try {
+                    bookingService.cancelBooking(id, alice);
+                    return true;
+                } catch (ResponseStatusException ex) {
+                    assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    return false;
+                }
+            });
+            start.countDown();
+            int winners = cancelled.get() ? 1 : 0;
+            for (var scan : scans) if (scan.get()) winners++;
+            assertThat(winners).isOne();
+            assertThat(eventRepository.findById(event).orElseThrow().getAvailableSeats())
+                    .isEqualTo(cancelled.get() ? 10 : 8);
+        }
+    }
 }

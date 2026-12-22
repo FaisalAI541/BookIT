@@ -1,10 +1,11 @@
 import type {
   AuthResponse,
   BookingResponse,
-  CreateBookingRequest,
+  Payment,
   CreateEventRequest,
   EventResponse,
   SeatHoldResponse,
+  SeatMap,
   UserResponse,
 } from "./types";
 
@@ -106,6 +107,9 @@ export const authApi = {
 };
 
 export const eventsApi = {
+  seats(id: number | string) {
+    return request<SeatMap>(`/api/events/${id}/seats`);
+  },
   list() {
     return request<EventResponse[]>("/api/events");
   },
@@ -128,7 +132,7 @@ export const eventsApi = {
 };
 
 export const holdsApi = {
-  create(payload: { eventId: number; seats: number }, token: string) {
+  create(payload: { eventId: number; seats: number; seatNumbers?: number[] }, token: string) {
     return request<SeatHoldResponse>("/api/holds", {
       method: "POST",
       token,
@@ -147,13 +151,6 @@ export const holdsApi = {
 };
 
 export const bookingsApi = {
-  create(payload: CreateBookingRequest, token: string) {
-    return request<BookingResponse>("/api/bookings", {
-      method: "POST",
-      token,
-      body: payload,
-    });
-  },
   myBookings(token: string) {
     return request<BookingResponse[]>("/api/bookings/me", { token });
   },
@@ -165,5 +162,37 @@ export const bookingsApi = {
       method: "POST",
       token,
     });
+  },
+};
+
+export const paymentsApi = {
+  list(token: string) {
+    return request<Payment[]>("/api/payments", {token});
+  },
+  update(token: string, holdId: string, action: string, body?: unknown) {
+    return request<Payment>("/api/payments/" + encodeURIComponent(holdId) + "/" + action,
+      {token, method: "POST", body});
+  },
+};
+
+export type PassState = "VALID" | "CANCELLED" | "EXPIRED" | "ALREADY_USED" | "PAYMENT_REVIEW";
+export type EntryPass = {state: PassState; code: string | null};
+export type ScanResult = {
+  state: Exclude<PassState, "VALID"> | "ADMITTED" | "INVALID" | "WRONG_EVENT";
+  bookingId: number | null;
+  seats: number;
+  checkedInAt: string | null;
+};
+export type Attendance = {eventId: number; confirmed: number; admitted: number};
+
+export const entryApi = {
+  pass(id: number, token: string) {
+    return request<EntryPass>(`/api/bookings/${id}/pass`, {method: "POST", token});
+  },
+  scan(eventId: number, code: string, token: string) {
+    return request<ScanResult>("/api/entry/scan", {method: "POST", token, body: {eventId, code}});
+  },
+  attendance(token: string) {
+    return request<Attendance[]>("/api/entry/attendance", {token});
   },
 };

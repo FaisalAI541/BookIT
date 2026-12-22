@@ -14,7 +14,8 @@ package com.bookit.backend.dto;
             Integer availableSeats,
             BigDecimal price,
             String category,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            com.bookit.backend.model.Screening screening
     ) {
         public static EventResponse from(Event event) {
             return new EventResponse(
@@ -27,7 +28,8 @@ package com.bookit.backend.dto;
                     event.getAvailableSeats(),
                     event.getPrice(),
                     event.getCategory(),
-                    event.getCreatedAt()
+                    event.getCreatedAt(),
+                    event.getScreening()
             );
         }
     }

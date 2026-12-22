@@ -1,5 +1,11 @@
 package com.bookit.backend.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import java.time.Instant;
+import java.util.UUID;
+import java.util.Set;
+import java.util.HashSet;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -46,6 +52,38 @@ public class Booking {
 
     private LocalDateTime cancelledAt;
 
+    @Column(unique = true)
+    private UUID entryCode;
+    private Instant checkedInAt;
+    private Long checkedInBy;
+
+    public Instant getCheckedInAt() {
+        return checkedInAt;
+    }
+
+    // Existing bookings get a stable code on the first owner request under a row lock.
+    public UUID issueEntryCode() {
+        if (entryCode == null) entryCode = UUID.randomUUID();
+        return entryCode;
+    }
+
+    public void checkIn(Instant time, Long staffId) {
+        if (status != BookingStatus.CONFIRMED || checkedInAt != null) {
+            throw new IllegalStateException("Ticket cannot be admitted");
+        }
+        checkedInAt = time;
+        checkedInBy = staffId;
+    }
+
+    @ElementCollection
+    @CollectionTable(name = "booking_seats", joinColumns = @JoinColumn(name = "booking_id"))
+    @Column(name = "seat_number", nullable = false)
+    private Set<Integer> seatNumbers = new HashSet<>();
+
+    public Set<Integer> getSeatNumbers() {
+        return seatNumbers;
+    }
+
     protected Booking() {
     }
 
@@ -60,6 +98,7 @@ public class Booking {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        issueEntryCode();
     }
 
     public void cancel(LocalDateTime timestamp) {
