@@ -162,23 +162,31 @@ public class BookingService {
 
     @Transactional
     public BookingResponse cancelBooking(Long bookingId, User currentUser) {
-        Booking summary = bookingRepository.findWithDetailsById(bookingId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
-        assertCanAccess(summary, currentUser);
+        return cancel(bookingId, currentUser, false);
+    }
 
-        if (summary.getStatus() == BookingStatus.CANCELLED) {
-            return BookingResponse.from(summary);
-        }
+    @Transactional
+    public void recordRefund(Long bookingId, User owner) {
+        cancel(bookingId, owner, true);
+    }
 
-        // Always lock Event before Booking to maintain a consistent lock order and avoid deadlocks.
-        Event event = eventRepository.findByIdForUpdate(summary.getEvent().getId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Event not found with id: " + summary.getEvent().getId()));
+    private BookingResponse cancel(Long bookingId, User currentUser, boolean providerRefund) {
+        // Fetch only the event ID before locking. An entity loaded here could retain
+        // stale check-in state in the persistence context while we wait for the lock.
+        Long eventId = bookingRepository.eventIdForBooking(bookingId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+        Event event = eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
         Booking lockedBooking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
 
+        assertCanAccess(lockedBooking, currentUser);
+        if (lockedBooking.getCheckedInAt() != null) {
+            // A provider refund must still be recorded, but used seats cannot be resold.
+            if (providerRefund) return BookingResponse.from(lockedBooking);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Already checked in");
+        }
         if (lockedBooking.getStatus() == BookingStatus.CANCELLED) {
             return BookingResponse.from(lockedBooking);
         }

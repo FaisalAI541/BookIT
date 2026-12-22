@@ -1,5 +1,6 @@
 "use client";
 
+import { EntryPass } from "./EntryPass";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -107,6 +108,7 @@ function Order({id, token}: {id:string;token:string}) {
         <div className="space-y-2 p-6">
           <p className="text-xs font-bold uppercase tracking-widest opacity-70">{p.numbers.length} {p.numbers.length===1?"ticket":"tickets"}</p>
           <p className="text-lg font-bold">{seats(show,p)}</p>
+          {confirmed && p.bookingId && <EntryPass id={p.bookingId} seats={p.numbers.length} token={token} />}
           {p.paymentId && <p className="break-all text-xs opacity-70">Payment reference · {p.paymentId}</p>}
         </div>
       </div>
@@ -138,7 +140,7 @@ function Order({id, token}: {id:string;token:string}) {
           <button className={primary} disabled={busy} onClick={()=>run(async()=>{
             const fresh = await paymentsApi.update(token,id,"quote");
             setOrder(fresh);
-            await downloadTicket(show,fresh);
+            await downloadTicket(show,fresh,token);
           })}>Download ticket PDF</button>
           <Link className="block text-center font-semibold" href="/bookings">My bookings →</Link>
         </>}

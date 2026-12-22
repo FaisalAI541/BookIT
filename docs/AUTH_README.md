@@ -20,7 +20,7 @@ A JWT has three Base64URL-encoded parts separated by dots: `header.payload.signa
 In `JwtService.generateToken(User)`, the payload contains:
 - `sub` (Subject): `user.getEmail()` (normalized lowercase)
 - `userId`: `user.getId()`
-- `role`: `user.getRole().name()` (`"USER"` or `"ADMIN"`)
+- `role`: `user.getRole().name()` (`"USER"`, `"STAFF"` or `"ADMIN"`)
 - `iat` (Issued At): timestamp when created
 - `exp` (Expiration): `now + app.jwt.expiration-ms` (default 24 hours / `86400000` ms)
 
@@ -32,7 +32,7 @@ Passwords are never stored in plaintext. `SecurityConfig` exposes a `BCryptPassw
 - During login, `AuthenticationManager` delegates to `DaoAuthenticationProvider`, which hashes the incoming password using the stored salt and compares them in constant time.
 
 ### Role-Based Access Control (RBAC)
-BookIt defines two roles in `Role`: `USER` and `ADMIN`.
+BookIt defines three roles in `Role`: `USER`, `STAFF` and `ADMIN`.
 - Spring Security's `.hasRole("ADMIN")` checks for a `GrantedAuthority` prefixed with `ROLE_`, i.e., `ROLE_ADMIN`.
 - `User` implements Spring Security's `UserDetails` and returns `List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))`.
 - Public registration (`POST /api/auth/register`) always assigns `Role.USER`—never trusting a role field from the request body.
@@ -76,6 +76,7 @@ Spring Security FilterChain
   │
   ├─ AuthorizationFilter (rules in SecurityConfig)
   │     - Public:  /api/health, /api/auth/register, /api/auth/login, GET /api/events, GET /api/events/*
+  │     - STAFF or ADMIN: /api/entry/**
   │     - ADMIN:   POST /api/events, DELETE /api/events/**
   │     - Auth'd:  any other request (e.g. GET /api/auth/me, /api/bookings/**)
   │
@@ -94,10 +95,10 @@ Added:
 - `io.jsonwebtoken:jjwt-api`, `jjwt-impl`, `jjwt-jackson` (`0.12.6`) for creating and verifying JWTs.
 
 ### Domain & Persistence
-- **`model/Role.java`**: Enum with `USER` and `ADMIN`.
+- **`model/Role.java`**: Enum with `USER`, `STAFF` and `ADMIN`.
 - **`model/User.java`**: JPA entity mapped to table `users` (`id`, `name`, unique `email`, `password`, `role` stored as `STRING`, `createdAt` set in `@PrePersist`). Implements `UserDetails` so Spring Security can use `User` directly as the authenticated principal:
   - `getUsername()` returns `email`.
-  - `getAuthorities()` returns `ROLE_USER` or `ROLE_ADMIN`.
+  - `getAuthorities()` returns `ROLE_USER`, `ROLE_STAFF` or `ROLE_ADMIN`.
   - Account status flags (`isAccountNonExpired`, `isAccountNonLocked`, `isCredentialsNonExpired`, `isEnabled`) return `true`.
 - **`repository/UserRepository.java`**: Extends `JpaRepository<User, Long>` with `findByEmail(String)` and `existsByEmail(String)`.
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { EntryPass } from "@/components/EntryPass";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -74,7 +75,8 @@ export default function BookingsPage() {
       const updated = await bookingsApi.cancel(bookingId, token);
       setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to cancel booking");
+      setError(err instanceof ApiError && err.status === 409 ? "Already checked in. Refresh your bookings." :
+        err instanceof ApiError ? err.message : "Failed to cancel booking");
     } finally {
       setCancellingId(null);
     }
@@ -176,7 +178,7 @@ export default function BookingsPage() {
                         : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                     }`}
                   >
-                    {booking.status}
+                    {booking.checkedInAt ? "CHECKED IN" : booking.status}
                   </span>
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Booking #{booking.id}
@@ -200,13 +202,18 @@ export default function BookingsPage() {
                   {formatEventDate(booking.createdAt)}
                   {booking.cancelledAt ? ` · Cancelled ${formatEventDate(booking.cancelledAt)}` : ""}
                 </p>
+                {booking.checkedInAt ? (
+                  <p className="text-sm font-semibold">Checked in {formatEventDate(booking.checkedInAt)}</p>
+                ) : booking.status === "CONFIRMED" && (
+                  <EntryPass id={booking.id} seats={booking.seats} token={token} />
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
                 <span className="text-xl font-bold text-slate-900 dark:text-white">
                   {formatPrice(booking.totalPrice)}
                 </span>
-                {booking.status === "CONFIRMED" && (
+                {booking.status === "CONFIRMED" && !booking.checkedInAt && (
                   <button
                     type="button"
                     disabled={cancellingId === booking.id}

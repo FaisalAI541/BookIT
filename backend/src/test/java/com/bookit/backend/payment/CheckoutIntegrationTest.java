@@ -12,6 +12,7 @@ import com.bookit.backend.model.*;
 import com.bookit.backend.repository.*;
 import com.bookit.backend.security.JwtService;
 import com.bookit.backend.service.SeatHoldService;
+import com.bookit.backend.service.EntryService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -39,6 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class CheckoutIntegrationTest {
     @Autowired CheckoutService service;
+    @Autowired EntryService entry;
     @Autowired SeatHoldService holds;
     @Autowired UserRepository users;
     @Autowired Payments payments;
@@ -140,6 +142,42 @@ class CheckoutIntegrationTest {
                 .header("X-Razorpay-Signature",sign("webhook-example",refund)).content(refund)).andExpect(status().isOk());
         assertThat(service.history(owner).getFirst().state()).isEqualTo("REFUNDED");
         assertThat(events.findById(event.getId()).orElseThrow().getAvailableSeats()).isEqualTo(100);
+    }
+
+    private Long captureBooking() {
+        long total = service.quote(id, null, owner).total();
+        service.start(id, total, owner);
+        provider("captured", total, 0);
+        return service.check(id, owner, null, null).bookingId();
+    }
+
+    @Test
+    void partialRefundStopsPreviouslyIssuedPass() {
+        var staff = users.save(new User("Gate", "staff@example.org", "unused", Role.STAFF));
+        Long booking = captureBooking();
+        var code = entry.issue(booking, owner).code();
+        long total = service.history(owner).getFirst().total();
+        provider("captured", total, 100);
+        service.webhook("order_123");
+        assertThat(entry.issue(booking, owner).code()).isNull();
+        assertThat(entry.scan(event.getId(), code, staff).state()).isEqualTo(EntryService.State.PAYMENT_REVIEW);
+        provider("refunded", total, total);
+        service.webhook("order_123");
+        assertThat(entry.scan(event.getId(), code, staff).state()).isEqualTo(EntryService.State.CANCELLED);
+    }
+
+    @Test
+    void providerRefundAfterEntryDoesNotResellUsedSeats() {
+        var staff = users.save(new User("Gate", "staff@example.org", "unused", Role.STAFF));
+        Long booking = captureBooking();
+        var code = entry.issue(booking, owner).code();
+        assertThat(entry.scan(event.getId(), code, staff).state()).isEqualTo(EntryService.State.ADMITTED);
+        long total = service.history(owner).getFirst().total();
+        provider("refunded", total, total);
+        service.webhook("order_123");
+        assertThat(service.history(owner).getFirst().state()).isEqualTo("REFUNDED");
+        assertThat(events.findById(event.getId()).orElseThrow().getAvailableSeats()).isEqualTo(98);
+        assertThat(entry.scan(event.getId(), code, staff).state()).isEqualTo(EntryService.State.ALREADY_USED);
     }
 
     @Test

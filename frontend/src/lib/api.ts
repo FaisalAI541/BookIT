@@ -174,3 +174,25 @@ export const paymentsApi = {
       {token, method: "POST", body});
   },
 };
+
+export type PassState = "VALID" | "CANCELLED" | "EXPIRED" | "ALREADY_USED" | "PAYMENT_REVIEW";
+export type EntryPass = {state: PassState; code: string | null};
+export type ScanResult = {
+  state: Exclude<PassState, "VALID"> | "ADMITTED" | "INVALID" | "WRONG_EVENT";
+  bookingId: number | null;
+  seats: number;
+  checkedInAt: string | null;
+};
+export type Attendance = {eventId: number; confirmed: number; admitted: number};
+
+export const entryApi = {
+  pass(id: number, token: string) {
+    return request<EntryPass>(`/api/bookings/${id}/pass`, {method: "POST", token});
+  },
+  scan(eventId: number, code: string, token: string) {
+    return request<ScanResult>("/api/entry/scan", {method: "POST", token, body: {eventId, code}});
+  },
+  attendance(token: string) {
+    return request<Attendance[]>("/api/entry/attendance", {token});
+  },
+};

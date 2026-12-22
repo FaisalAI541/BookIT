@@ -18,6 +18,7 @@ public record BookingResponse(
         BookingStatus status,
         LocalDateTime createdAt,
         LocalDateTime cancelledAt,
+        java.time.Instant checkedInAt,
         List<Integer> seatNumbers
 ) {
     public static BookingResponse from(Booking booking) {
@@ -32,7 +33,8 @@ public record BookingResponse(
                 booking.getTotalPrice(),
                 booking.getStatus(),
                 booking.getCreatedAt(),
-                booking.getCancelledAt(), booking.getSeatNumbers().stream().sorted().toList()
+                booking.getCancelledAt(), booking.getCheckedInAt(),
+                booking.getSeatNumbers().stream().sorted().toList()
         );
     }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AttendanceMeter, useAttendance } from "@/components/Attendance";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -11,6 +12,7 @@ import type { EventCategory, EventResponse } from "@/lib/types";
 export default function AdminPage() {
   const { user, token, loading: authLoading } = useAuth();
 
+  const attendance = useAttendance(user?.role === "ADMIN" ? token : null);
   const [events, setEvents] = useState<EventResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -183,7 +185,7 @@ export default function AdminPage() {
           Admin Event Management
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Publish new events or remove existing listings. Redis event caches invalidate automatically.
+          Manage events and track attendance. Counts refresh every 15 seconds.
         </p>
       </div>
 
@@ -380,6 +382,9 @@ export default function AdminPage() {
                       {event.availableSeats}/{event.totalSeats} seats left &middot;{" "}
                       {formatPrice(event.price)}
                     </p>
+                    <AttendanceMeter eventId={event.id} data={attendance} />
+                    <Link className="mt-2 inline-block text-sm font-semibold text-indigo-600 dark:text-indigo-300"
+                      href={`/entry?event=${event.id}`}>Check in guests →</Link>
                   </div>
                   <button
                     type="button"

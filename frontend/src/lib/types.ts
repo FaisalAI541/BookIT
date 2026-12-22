@@ -1,4 +1,4 @@
-export type Role = "USER" | "ADMIN";
+export type Role = "USER" | "STAFF" | "ADMIN";
 
 export type BookingStatus = "CONFIRMED" | "CANCELLED";
 
@@ -93,6 +93,7 @@ export interface BookingResponse {
   status: BookingStatus;
   createdAt: string;
   cancelledAt: string | null;
+  checkedInAt: string | null;
 }
 
 export interface Payment {

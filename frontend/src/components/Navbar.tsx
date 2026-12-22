@@ -54,6 +54,9 @@ export function Navbar() {
                 My Bookings
               </Link>
             )}
+            {activeUser?.role === "STAFF" && (
+              <Link href="/entry" className={navLinkClass("/entry")}>Check-in</Link>
+            )}
             {activeUser?.role === "ADMIN" && (
               <Link href="/admin" className={navLinkClass("/admin")}>
                 Admin
@@ -108,7 +111,7 @@ export function Navbar() {
       </div>
 
       {/* Compact mobile navigation */}
-      <nav className="flex items-center gap-1 border-t border-slate-200/70 px-4 py-2 sm:hidden dark:border-slate-800">
+      <nav className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-t border-slate-200/70 px-4 py-2 sm:hidden dark:border-slate-800">
         <Link href="/" className={navLinkClass("/")}>
           Events
         </Link>
@@ -118,6 +121,9 @@ export function Navbar() {
           <Link href="/bookings" className={navLinkClass("/bookings")}>
             My Bookings
           </Link>
+        )}
+        {activeUser?.role === "STAFF" && (
+          <Link href="/entry" className={navLinkClass("/entry")}>Check-in</Link>
         )}
         {activeUser?.role === "ADMIN" && (
           <Link href="/admin" className={navLinkClass("/admin")}>

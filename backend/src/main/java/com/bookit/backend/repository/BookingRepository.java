@@ -35,5 +35,28 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
+    @Query("select b.event.id from Booking b where b.id = :id")
+    Optional<Long> eventIdForBooking(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Booking> findByEntryCode(java.util.UUID entryCode);
+
+    @Query("select count(p) > 0 from Payment p where p.bookingId = :id and p.state <> 'CONFIRMED'")
+    boolean paymentBlocksEntry(@Param("id") Long id);
+
+    interface Attendance {
+        Long getEventId();
+        Long getConfirmed();
+        Long getAdmitted();
+    }
+
+    @Query("""
+            select b.event.id as eventId, sum(b.seats) as confirmed,
+                   sum(case when b.checkedInAt is not null then b.seats else 0 end) as admitted
+            from Booking b where b.status = com.bookit.backend.model.BookingStatus.CONFIRMED
+            group by b.event.id
+            """)
+    List<Attendance> attendance();
+
     boolean existsByEventId(Long eventId);
 }

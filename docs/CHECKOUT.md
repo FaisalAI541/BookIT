@@ -26,13 +26,13 @@ Provide the following environment variables to the backend process only. Keep se
 
 Configure test auto-capture and an HTTPS webhook pointing to `/api/payments/webhook` for payment capture, payment failure, order paid and refund processed events. Follow the [checkout guide](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/), [webhook guide](https://razorpay.com/docs/webhooks/validate-test/) and [order payments API](https://razorpay.com/docs/api/payments/fetch-payments-orders/). Razorpay Checkout controls which payment methods the account supports.
 
-Use **Check payment status** after a lost callback. Reconciliation fetches the provider order payments, checks the order, amount, currency and capture status and uses a database lock for a single confirmation per hold. A late capture after expiry or release needs manual review. Refunds are tracked, not automatically issued. Initiate any approved test refund in the Razorpay sandbox dashboard and refresh the transaction to verify the result. A full refund cancels the matching ticket. A partial refund requires review.
+Use **Check payment status** after a lost callback. Reconciliation fetches the provider order payments, checks the order, amount, currency and capture status and uses a database lock for a single confirmation per hold. A late capture after expiry or release needs manual review. Refunds are tracked, not automatically issued. Initiate any approved test refund in the Razorpay sandbox dashboard and refresh the transaction to verify the result. A full refund cancels an unused ticket. After check-in the refund is recorded and the seats stay occupied. A partial refund blocks entry pending review.
 
 ## Verification and rollout
 
-Run `cd backend && ./mvnw test` for simulated provider integration tests and `cd frontend && npm run lint && npm run test:venue && npm run test:cinema && npm run build` for frontend checks. The original booking test suite enables the legacy direct-booking endpoint in its test configuration only. Keep `app.booking.legacy-direct` disabled in deployed environments.
+Run `cd backend && ./mvnw test` for simulated provider integration tests and `cd frontend && npm run lint && npm test && npm run build` for frontend checks. The original booking test suite enables the legacy direct-booking endpoint in its test configuration only. Keep `app.booking.legacy-direct` disabled in deployed environments.
 
-The development database uses Hibernate schema updates. A production rollout needs a reviewed migration for checkout_payments with a primary key on hold_id and unique order_id, payment_id and booking_id, provider sandbox acceptance, automated exception and refund handling, and real admission validation. The downloadable PDF is a test receipt. It is not a gate credential.
+The development database uses Hibernate schema updates. A production rollout needs a reviewed migration for checkout_payments with a primary key on hold_id and unique order_id, payment_id and booking_id, provider sandbox acceptance, automated exception and refund handling, and a production admission policy. The PDF contains a single-use [demo entry pass](ENTRY.md).
 
 ## Venue pricing
 

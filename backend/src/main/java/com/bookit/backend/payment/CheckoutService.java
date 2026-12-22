@@ -205,7 +205,7 @@ public class CheckoutService {
                 if ("failed".equals(result)) failed = true;
                 if (p.paymentId != null && !id.equals(p.paymentId)) continue;
                 if ("refunded".equals(result) && attempt.path("amount_refunded").asLong(0) == p.total) {
-                    if (p.bookingId != null) bookings.cancelBooking(p.bookingId, users.findById(p.ownerId).orElseThrow());
+                    if (p.bookingId != null) bookings.recordRefund(p.bookingId, users.findById(p.ownerId).orElseThrow());
                     p.paymentId = id;
                     p.state = "REFUNDED";
                     return view(p);
@@ -214,6 +214,7 @@ public class CheckoutService {
                 if (attempt.path("amount_refunded").asLong(0) > 0) {
                     if (!"REFUNDED".equals(p.state)) {
                         p.paymentId = id;
+                        if (p.bookingId != null) tickets.findByIdForUpdate(p.bookingId).orElseThrow();
                         p.state = "PARTIAL_REFUND";
                     }
                     return view(p);
