@@ -3,9 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { ApiError, eventsApi, holdsApi } from "@/lib/api";
+import { seatReader, watchSeats } from "@/lib/liveSeats";
+import { API_BASE_URL, ApiError, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
 import { SectionPicker } from "./SectionPicker";
 import { sectionLayout, ticketLabels, venueLayout, ticketSubtotal, seatBand } from "@/lib/venue";
@@ -34,6 +35,7 @@ export function EventDetailClient() {
   const [map, setMap] = useState<SeatMap | null>(null);
   const [hold, setHold] = useState<SeatHoldResponse | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
+  const [live, setLive] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,6 +45,7 @@ export function EventDetailClient() {
     }
     setError(null);
     setLoading(true);
+    setLive(false);
     try {
       const [data, layout] = await Promise.all([eventsApi.getById(eventId), eventsApi.seats(eventId)]);
       setMap(layout);
@@ -112,37 +115,24 @@ export function EventDetailClient() {
 
   const availableNumbers = numbers.filter(n => map && n <= map.availableThrough && !map.held.includes(n) && !map.booked.includes(n));
   const past = event ? isPastDate(event.eventDate) : false;
-  // Refresh the snapshot only while browsing. Booking and hold requests remain
-  // authoritative, and background responses cannot overwrite a manual reload.
+  const initialExpiry = useEffectEvent(() => map?.nextExpiryInMs);
   useEffect(() => {
-    if (!eventId || loading || past || submitting || hold || !event) return;
-    let active = true;
-    let pending = false;
-    async function refresh() {
-      if (pending || document.hidden) return;
-      pending = true;
-      try {
-        const next = await eventsApi.seats(eventId);
-        if (!active) return;
+    if (!event || !eventId || event.id !== Number(eventId) || loading || past || submitting) return;
+    const reader = seatReader(
+      signal => eventsApi.seats(eventId, signal),
+      next => {
         setMap(previous => previous && previous.totalSeats === next.totalSeats &&
           previous.availableThrough === next.availableThrough &&
           previous.held.join() === next.held.join() && previous.booked.join() === next.booked.join()
           ? previous : next);
         setRefreshFailed(false);
-      } catch {
-        if (active) setRefreshFailed(true);
-      } finally {
-        pending = false;
-      }
-    }
-    const timer = window.setInterval(refresh, 15000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [event, eventId, loading, past, submitting, hold]);
+      },
+      () => setRefreshFailed(true),
+      () => !document.hidden,
+    );
+    reader.scheduleExpiry(initialExpiry());
+    return watchSeats(API_BASE_URL, eventId, reader, setLive);
+  }, [event, eventId, loading, past, submitting]);
 
   const available = map ? Math.max(0, map.availableThrough -
     new Set([...map.held, ...map.booked].filter(n => n <= map.availableThrough)).size) : event?.availableSeats ?? 0;
@@ -156,6 +146,7 @@ export function EventDetailClient() {
       return;
     }
     setSubmitting(true);
+    setLive(false);
     setActionMessage(null);
     try {
       const createdHold = await holdsApi.create({ eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers }, token);
@@ -187,6 +178,7 @@ export function EventDetailClient() {
       return;
     }
     setSubmitting(true);
+    setLive(false);
     setActionMessage(null);
     try {
       await holdsApi.release(hold.holdId, token);
@@ -359,6 +351,12 @@ export function EventDetailClient() {
               </div>
             </div>
             </>}
+            {picker && !refreshFailed && !loading && !submitting && (
+              <p className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span aria-hidden="true" className={`size-2 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500"}`} />
+                {live ? "Live seat updates" : "Checking availability every 15 seconds"}
+              </p>
+            )}
             {refreshFailed && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
               Availability could not be updated. <button type="button" onClick={loadEvent} className="font-semibold underline">Refresh now</button>
             </p>}
