@@ -12,6 +12,7 @@
     "test": "tsc --target es2022 --module commonjs --esModuleInterop --skipLibCheck --outDir build/ci tests/*.test.ts && node --test build/ci/tests/*.test.js"
   },
   "dependencies": {
+    "@stomp/stompjs": "^7.5.0",
     "ical.js": "^2.2.1",
     "jsqr": "^1.4.0",
     "next": "16.5.3",

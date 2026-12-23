@@ -107,8 +107,8 @@ export const authApi = {
 };
 
 export const eventsApi = {
-  seats(id: number | string) {
-    return request<SeatMap>(`/api/events/${id}/seats`);
+  seats(id: number | string, signal?: AbortSignal) {
+    return request<SeatMap>(`/api/events/${id}/seats`, {signal});
   },
   list() {
     return request<EventResponse[]>("/api/events");

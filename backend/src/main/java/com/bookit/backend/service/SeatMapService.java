@@ -1,10 +1,12 @@
 package com.bookit.backend.service;
 
-import java.util.ArrayList;
 import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,13 +18,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SeatMapService {
-    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked, SeatPricing pricing) {}
+    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked, SeatPricing pricing,
+                          Long nextExpiryInMs) {}
 
     private final EventRepository events;
     private final BookingRepository bookings;
     private final SeatHoldStore holds;
+    private final Clock clock;
 
-    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds) {
+    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds, Clock clock) {
+        this.clock = clock;
         this.events = events;
         this.bookings = bookings;
         this.holds = holds;
@@ -64,8 +69,10 @@ public class SeatMapService {
         Set<Integer> booked = new TreeSet<>(bookings.bookedNumbers(event.getId()));
         Set<Integer> held = new TreeSet<>();
         int available = event.getAvailableSeats();
+        Instant nextExpiry = null;
         for (var hold : holds.activeHolds(event.getId())) {
             if (hold.holdId().equals(ownHold)) continue;
+            if (nextExpiry == null || hold.expiresAt().isBefore(nextExpiry)) nextExpiry = hold.expiresAt();
             available -= hold.seats();
             if (hold.seatNumbers() != null) held.addAll(hold.seatNumbers());
         }
@@ -77,6 +84,9 @@ public class SeatMapService {
             if (number > through) break;
             through++;
         }
-        return new SeatMap(event.getTotalSeats(), through, held, booked, SeatPricing.forEvent(event));
+        // Expiry is passive in both hold stores. Clients can re-read at this deadline
+        // without relying on Redis keyspace notifications or synchronized browser clocks.
+        Long delay = nextExpiry == null ? null : Math.max(0L, nextExpiry.toEpochMilli() - clock.millis());
+        return new SeatMap(event.getTotalSeats(), through, held, booked, SeatPricing.forEvent(event), delay);
     }
 }
