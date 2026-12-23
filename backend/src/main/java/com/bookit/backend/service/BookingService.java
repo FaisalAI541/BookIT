@@ -13,6 +13,7 @@ import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.model.Role;
 import com.bookit.backend.model.User;
+import com.bookit.backend.realtime.SeatChange;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.repository.UserRepository;
@@ -20,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,7 @@ public class BookingService {
     private final BookingEventPublisher bookingEventPublisher;
     private final SeatMapService seatMaps;
     private final Clock clock;
+    private final ApplicationEventPublisher changes;
 
     public BookingService(
             BookingRepository bookingRepository,
@@ -46,7 +49,8 @@ public class BookingService {
             SeatHoldStore seatHoldStore,
             EventCache eventCache,
             BookingEventPublisher bookingEventPublisher,
-            SeatMapService seatMaps, Clock clock) {
+            SeatMapService seatMaps, Clock clock, ApplicationEventPublisher changes) {
+        this.changes = changes;
         this.seatMaps = seatMaps;
         this.bookingRepository = bookingRepository;
         this.eventRepository = eventRepository;
@@ -140,6 +144,7 @@ public class BookingService {
             registerPostCommit(event.getId(), createdEvent);
         }
 
+        changes.publishEvent(new SeatChange(event.getId()));
         return BookingResponse.from(saved);
     }
 
@@ -197,6 +202,7 @@ public class BookingService {
         BookingEventMessage cancelledEvent = BookingEventMessage.from(
                 lockedBooking, BookingEventType.BOOKING_CANCELLED, clock.instant());
         registerPostCommit(event.getId(), cancelledEvent);
+        changes.publishEvent(new SeatChange(event.getId()));
         return BookingResponse.from(lockedBooking);
     }
 
