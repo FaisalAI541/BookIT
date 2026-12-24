@@ -220,6 +220,16 @@ Open the same event in two browser sessions to see holds, bookings, releases and
 
 ---
 
+## Admin analytics
+
+Open **Admin → View sales analytics** at `/admin/analytics` with an ADMIN account. Use the date presets or select up to 366 days. Switch the chart between revenue and ticket sales, grouped by day, Monday-based week or calendar month. Press **Refresh** to update the report.
+
+- Revenue sums confirmed checkout totals including fees and tax, after discounts. It excludes cancelled bookings, full refunds, partial refunds and payments awaiting review. Partial refunds have no stored refunded amount. This is a test sales report, not a settlement ledger.
+- Booking counts, sales and attendance use the original booking date and current booking status. A cancellation changes the original day's figures. A group check-in counts every guest.
+- The top ten shows rank by confirmed tickets sold in the selected period. Occupancy uses all confirmed bookings divided by capacity, excluding temporary holds and seeded occupancy.
+- Payment outcomes use the original checkout date and latest recorded outcome per paid order. Free orders, drafts and pending payments are excluded. A successful retry replaces a previous failure.
+- `GET /api/admin/analytics?days=30` accepts a rolling period or inclusive `from` and `to` dates in YYYY-MM-DD format. Dates use the server time zone returned in `zone`. Revenue is in integer paise. Empty dates are filled in by the chart.
+
 ## Demo entry and attendance
 
 Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. Staff can open [the scanner](http://localhost:3000/entry). Admins can select **Check in guests** next to a show in the admin dashboard. See the [entry guide](docs/ENTRY.md) for permissions, database setup and admission rules.
