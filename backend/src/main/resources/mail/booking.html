@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body style="background:#f3f4f6;color:#182032;font:16px/1.5 Arial,sans-serif;padding:18px">
+<div style="max-width:520px;margin:auto;background:white;border-radius:20px;overflow:hidden">
+  <div style="background:#151932;color:white;padding:24px">
+    <strong>BookIt · Demo booking #<span th:text="${id}"></span></strong>
+    <h1 style="font-size:25px;margin:10px 0 0" th:text="${cancelled ? 'Booking cancelled' : 'Your tickets are confirmed'}"></h1>
+  </div>
+  <div style="padding:24px">
+    <h2 style="margin:0;font-size:21px" th:text="${title}"></h2>
+    <p><span th:text="${date}"></span><br><span th:text="${venue}"></span>
+      <span th:if="${screen}" th:text="| · ${screen}|"></span><br>Guests · <strong th:text="${seats}"></strong></p>
+    <p th:if="${cancelled}">Your seats have been released. The original QR code is no longer valid. Check Tickets &amp; payments in BookIt for refund status.</p>
+    <div th:unless="${cancelled}">
+      <div style="text-align:center;border-block:1px dashed #b0b5c0;padding:12px 0">
+        <img src="cid:entry" width="220" alt="Single-use entry QR. Also available in My Bookings." style="max-width:100%">
+        <div>One scan admits the whole group. Keep this code private.</div>
+      </div>
+      <h3>Payment receipt</h3>
+      <p th:if="${breakdown}" th:text="${breakdown}"></p>
+      <table th:if="${subtotal}" style="width:100%;font-size:15px">
+        <tr><td>Tickets</td><td align="right" th:text="${subtotal}"></td></tr>
+        <tr><td>Discount</td><td align="right" th:text="|−${discount}|"></td></tr>
+        <tr><td>Convenience fee</td><td align="right" th:text="${fee}"></td></tr>
+        <tr><td>GST on fee</td><td align="right" th:text="${tax}"></td></tr>
+      </table>
+      <p style="font-size:19px"><strong>Total · <span th:text="${total}"></span></strong></p>
+      <p th:if="${reference}" style="overflow-wrap:anywhere" th:text="|Payment reference · ${reference}|"></p>
+    </div>
+    <small>For testing only. No real charges or venue admission.</small>
+  </div>
+</div>
+</body>
+</html>

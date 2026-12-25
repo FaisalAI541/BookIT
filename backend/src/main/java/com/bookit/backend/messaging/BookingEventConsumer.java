@@ -1,5 +1,6 @@
 package com.bookit.backend.messaging;
 
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,11 +15,11 @@ public class BookingEventConsumer {
     private static final Logger log = LoggerFactory.getLogger(BookingEventConsumer.class);
 
     private final ObjectMapper objectMapper;
-    private final BookingNotificationService notificationService;
+    private final Optional<BookingNotificationService> notificationService;
 
     public BookingEventConsumer(
             ObjectMapper objectMapper,
-            BookingNotificationService notificationService) {
+            Optional<BookingNotificationService> notificationService) {
         this.objectMapper = objectMapper;
         this.notificationService = notificationService;
     }
@@ -30,9 +31,11 @@ public class BookingEventConsumer {
     public void onBookingEvent(String payload) {
         try {
             BookingEventMessage message = objectMapper.readValue(payload, BookingEventMessage.class);
-            notificationService.handleBookingEvent(message);
+            if (message != null && message.messageId() != null) {
+                notificationService.ifPresent(worker -> worker.deliver(message.messageId()));
+            }
         } catch (RuntimeException ex) {
-            log.warn("Failed to parse or process booking event payload: {}", ex.getMessage());
+            log.warn("Booking event processing failed ({})", ex.getClass().getSimpleName());
         }
     }
 }
