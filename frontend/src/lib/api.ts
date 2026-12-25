@@ -196,3 +196,7 @@ export const entryApi = {
     return request<Attendance[]>("/api/entry/attendance", {token});
   },
 };
+
+export function fetchAnalytics(token: string, query: string, signal: AbortSignal) {
+  return request<import("./analytics").Report>(`/api/admin/analytics?${query}`, {token, signal});
+}
