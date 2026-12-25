@@ -44,18 +44,17 @@ class BookingKafkaUnitTest {
     }
 
     @Test
-    void consumerParsesValidPayloadHandlesDuplicatesAndIgnoresMalformedJson() {
-        BookingNotificationService notificationService = new BookingNotificationService();
-        BookingEventConsumer consumer = new BookingEventConsumer(objectMapper, notificationService);
+    void consumerDispatchesOnlyTheJobIdAndIgnoresMalformedJson() {
+        BookingNotificationService notificationService = mock(BookingNotificationService.class);
+        BookingEventConsumer consumer = new BookingEventConsumer(objectMapper, java.util.Optional.of(notificationService));
 
         BookingEventMessage message = sampleMessage("msg-2", BookingEventType.BOOKING_CANCELLED, BookingStatus.CANCELLED);
         String payload = objectMapper.writeValueAsString(message);
 
-        assertThat(notificationService.handleBookingEvent(message)).isTrue();
-        assertThat(notificationService.handleBookingEvent(message)).isFalse();
-
         assertThatCode(() -> consumer.onBookingEvent(payload)).doesNotThrowAnyException();
         assertThatCode(() -> consumer.onBookingEvent("{not-json")).doesNotThrowAnyException();
+        verify(notificationService).deliver("msg-2");
+        org.mockito.Mockito.verifyNoMoreInteractions(notificationService);
     }
 
     private static BookingEventMessage sampleMessage(

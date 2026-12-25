@@ -242,5 +242,6 @@ Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. S
 - [x] Booking flow & PostgreSQL transaction safety
 - [x] Redis caching & temporary seat locks
 - [x] Kafka booking event producer & consumer
+- [x] [Booking emails](docs/EMAIL.md) with payment receipts, single-use QR tickets, cancellation notices and automatic retries
 - [x] Next.js + React + TypeScript frontend
 - [x] Single-use QR passes, staff check-in and attendance counts

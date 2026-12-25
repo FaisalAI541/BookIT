@@ -144,6 +144,7 @@ public class BookingService {
             registerPostCommit(event.getId(), createdEvent);
         }
 
+        changes.publishEvent(createdEvent);
         changes.publishEvent(new SeatChange(event.getId()));
         return BookingResponse.from(saved);
     }
@@ -202,6 +203,7 @@ public class BookingService {
         BookingEventMessage cancelledEvent = BookingEventMessage.from(
                 lockedBooking, BookingEventType.BOOKING_CANCELLED, clock.instant());
         registerPostCommit(event.getId(), cancelledEvent);
+        changes.publishEvent(cancelledEvent);
         changes.publishEvent(new SeatChange(event.getId()));
         return BookingResponse.from(lockedBooking);
     }
