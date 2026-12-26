@@ -1,5 +1,6 @@
 package com.bookit.backend.service;
 
+import com.bookit.backend.waitlist.WaitlistEntries;
 import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.repository.BookingRepository;
@@ -25,8 +26,10 @@ public class SeatMapService {
     private final BookingRepository bookings;
     private final SeatHoldStore holds;
     private final Clock clock;
+    private final WaitlistEntries waitlist;
 
-    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds, Clock clock) {
+    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds, Clock clock, WaitlistEntries waitlist) {
+        this.waitlist = waitlist;
         this.clock = clock;
         this.events = events;
         this.bookings = bookings;
@@ -46,6 +49,7 @@ public class SeatMapService {
                 numbers.stream().anyMatch(n -> n == null || n < 1 || n > event.getTotalSeats())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid seat selection");
         }
+        checkPriority(event, ownHold);
         var map = snapshot(event, ownHold);
         if (numbers.stream().anyMatch(n -> (ownHold == null && n > map.availableThrough()) || map.booked().contains(n) || map.held().contains(n))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Selected seats are no longer available");
@@ -53,14 +57,29 @@ public class SeatMapService {
     }
 
     public List<Integer> assignAvailable(Event event, int count, String ownHold) {
-        var map = snapshot(event, ownHold);
+        checkPriority(event, ownHold);
+        var assigned = available(snapshot(event, ownHold), count);
+        if (assigned.size() != count) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough available seats");
+        }
+        return assigned;
+    }
+
+    private void checkPriority(Event event, String ownHold) {
+        if (ownHold == null && waitlist.existsByEventIdAndHoldIdIsNull(event.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Waitlist has priority");
+        }
+    }
+
+    public List<Integer> availableForWaitlist(Event event, int limit) {
+        return available(snapshot(event, null), limit);
+    }
+
+    private List<Integer> available(SeatMap map, int count) {
         var assigned = new ArrayList<Integer>();
         for (long seat = 1; seat <= map.availableThrough() && assigned.size() < count; seat++) {
             int number = (int) seat;
             if (!map.held().contains(number) && !map.booked().contains(number)) assigned.add(number);
-        }
-        if (assigned.size() != count) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough available seats");
         }
         return assigned;
     }

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.bookit.backend.waitlist.WaitlistService;
 import com.bookit.backend.config.KafkaProperties;
 import com.bookit.backend.model.BookingStatus;
 import java.math.BigDecimal;
@@ -46,7 +47,8 @@ class BookingKafkaUnitTest {
     @Test
     void consumerDispatchesOnlyTheJobIdAndIgnoresMalformedJson() {
         BookingNotificationService notificationService = mock(BookingNotificationService.class);
-        BookingEventConsumer consumer = new BookingEventConsumer(objectMapper, java.util.Optional.of(notificationService));
+        var waitlist = mock(WaitlistService.class);
+        BookingEventConsumer consumer = new BookingEventConsumer(objectMapper, java.util.Optional.of(notificationService), waitlist);
 
         BookingEventMessage message = sampleMessage("msg-2", BookingEventType.BOOKING_CANCELLED, BookingStatus.CANCELLED);
         String payload = objectMapper.writeValueAsString(message);
@@ -54,6 +56,7 @@ class BookingKafkaUnitTest {
         assertThatCode(() -> consumer.onBookingEvent(payload)).doesNotThrowAnyException();
         assertThatCode(() -> consumer.onBookingEvent("{not-json")).doesNotThrowAnyException();
         verify(notificationService).deliver("msg-2");
+        verify(waitlist).promote(12L);
         org.mockito.Mockito.verifyNoMoreInteractions(notificationService);
     }
 

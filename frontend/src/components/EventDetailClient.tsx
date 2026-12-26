@@ -1,5 +1,7 @@
 "use client";
 
+import { Waitlist } from "@/components/Waitlist";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -403,6 +405,10 @@ export function EventDetailClient() {
             </div>
           )}
 
+          {!past && !hold && token && user && (
+            <Waitlist key={user.id + "-" + event.id} token={token} eventId={event.id} soldOut={soldOut} />
+          )}
+
           {changed && !hold && <div role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
             Some of your tickets are no longer available. Review your selection before booking.
             <button type="button" onClick={() => setNumbers(availableNumbers)} className="ml-1 font-semibold underline">
@@ -458,7 +464,7 @@ export function EventDetailClient() {
                 href={{ pathname: "/login", query: { next: `/events/${event.id}${browse ? "?" + new URLSearchParams({ browse }) : ""}` } }}
                 className="block w-full rounded-xl bg-indigo-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
               >
-                Log in to book
+                {soldOut ? "Log in to join waitlist" : "Log in to book"}
               </Link>
               <Link
                 href="/register"
@@ -467,9 +473,9 @@ export function EventDetailClient() {
                 Create an account
               </Link>
             </div>
-          ) : past || soldOut ? (
+          ) : soldOut ? null : past ? (
             <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {past ? "This event has already taken place." : "No tickets are currently available."}
+              This event has already taken place.
             </p>
           ) : (
             <div className="space-y-4">
