@@ -115,11 +115,10 @@ function Timetable({events, id, browse, now}: {now: number; events: EventRespons
               <strong className="block text-lg">{clock.format(new Date(show.eventDate))}</strong>
               <span className="block">{show.screening!.language} · {show.screening!.projection}</span>
               <span className="block">{show.screening!.auditorium} · From {formatPrice(show.price)}</span>
-              <span className="mt-2 block font-semibold">{sold ? "Sold out" : low ? show.availableSeats + " left" : "Available"}</span>
+              <span className="mt-2 block font-semibold">{sold ? "Sold out · Join waitlist" : low ? show.availableSeats + " left" : "Available"}</span>
             </>;
             const style = "rounded-xl border p-3 text-center text-xs leading-5 ";
-            return sold ? <button key={show.id} disabled className={style + "opacity-55"}>{body}</button> :
-              <Link key={show.id} href={{pathname: "/events/" + show.id, query: browse ? {browse} : {}}}
+            return <Link key={show.id} href={{pathname: "/events/" + show.id, query: browse ? {browse} : {}}}
                 className={style + "hover:shadow-md " + (low ? "border-amber-400 text-amber-800 dark:text-amber-300" : "border-emerald-500 text-emerald-800 dark:text-emerald-300")}>{body}</Link>;
           })}
         </div>

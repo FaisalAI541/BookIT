@@ -1,5 +1,7 @@
 "use client";
 
+import { Waitlist } from "@/components/Waitlist";
+
 import { EntryPass } from "@/components/EntryPass";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -133,6 +135,8 @@ export default function BookingsPage() {
           {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
+
+      <Waitlist key={user.id} token={token} />
 
       {error && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
