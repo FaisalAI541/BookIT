@@ -107,8 +107,8 @@ export const authApi = {
 };
 
 export const eventsApi = {
-  seats(id: number | string) {
-    return request<SeatMap>(`/api/events/${id}/seats`);
+  seats(id: number | string, signal?: AbortSignal) {
+    return request<SeatMap>(`/api/events/${id}/seats`, {signal});
   },
   list() {
     return request<EventResponse[]>("/api/events");
@@ -195,4 +195,34 @@ export const entryApi = {
   attendance(token: string) {
     return request<Attendance[]>("/api/entry/attendance", {token});
   },
+};
+
+export function fetchAnalytics(token: string, query: string, signal: AbortSignal) {
+  return request<import("./analytics").Report>(`/api/admin/analytics?${query}`, {token, signal});
+}
+
+export interface WaitlistDemand {
+  eventId: number;
+  title: string;
+  venue: string;
+  eventDate: string;
+  waiting: number;
+}
+
+export function fetchWaitlistDemand(token: string, signal: AbortSignal) {
+  return request<WaitlistDemand[]>("/api/admin/analytics/waitlist", { token, signal });
+}
+
+export interface WaitlistStatus {
+  eventId: number;
+  title: string;
+  position: number;
+  holdId: string | null;
+  expiresAt: string | null;
+}
+
+export const waitlistApi = {
+  mine: (token: string) => request<WaitlistStatus[]>("/api/waitlist", { token }),
+  join: (id: number, token: string) => request<WaitlistStatus>("/api/waitlist/" + id, { method: "POST", token }),
+  leave: (id: number, token: string) => request<void>("/api/waitlist/" + id, { method: "DELETE", token }),
 };

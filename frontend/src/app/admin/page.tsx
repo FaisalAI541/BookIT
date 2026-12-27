@@ -187,6 +187,9 @@ export default function AdminPage() {
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Manage events and track attendance. Counts refresh every 15 seconds.
         </p>
+        <Link href="/admin/analytics" className="mt-3 inline-flex rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500">
+          View sales analytics →
+        </Link>
       </div>
 
       {feedback && (

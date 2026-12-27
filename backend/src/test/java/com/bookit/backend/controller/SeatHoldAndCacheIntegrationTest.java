@@ -25,6 +25,14 @@ import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.repository.UserRepository;
 import com.bookit.backend.security.JwtService;
 import com.bookit.backend.service.SeatHoldService;
+import com.bookit.backend.service.BookingService;
+import com.bookit.backend.service.SeatMapService;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.SubscribableChannel;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -440,5 +448,49 @@ class SeatHoldAndCacheIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readValue(result.getResponse().getContentAsString(), SeatHoldResponse.class);
+    }
+
+    @Autowired private SimpMessagingTemplate broker;
+    @Autowired private BookingService bookings;
+    @Autowired private SeatMapService maps;
+    @Autowired private TransactionTemplate transactions;
+
+    @Test
+    void seatChangesAreEventScopedAndOnlySentAfterCommit() {
+        var channel = (SubscribableChannel) broker.getMessageChannel();
+        var frames = new ArrayList<Message<?>>();
+        MessageHandler listener = frames::add;
+        channel.subscribe(listener);
+        try {
+            Long id = event.getId();
+            var request = new CreateSeatHoldRequest(id, 1, List.of(2));
+            var hold = seatHoldService.createHold(request, alice);
+            assertThat(maps.read(id).nextExpiryInMs()).isBetween(1L, 300000L);
+            seatHoldService.releaseHold(hold.holdId(), alice);
+            assertThat(maps.read(id).nextExpiryInMs()).isNull();
+            assertThat(frames).hasSize(2);
+
+            var next = seatHoldService.createHold(request, alice);
+            var book = new CreateBookingRequest(id, 1, next.holdId());
+            transactions.executeWithoutResult(tx -> {
+                bookings.createBooking(book, alice);
+                assertThat(frames).hasSize(3);
+                tx.setRollbackOnly();
+            });
+            assertThat(frames).hasSize(3);
+            var booking = bookings.createBooking(book, alice);
+            assertThat(frames).hasSize(4);
+            bookings.cancelBooking(booking.id(), alice);
+            bookings.cancelBooking(booking.id(), alice);
+            assertThat(frames).hasSize(5);
+            for (var frame : frames) {
+                assertThat(SimpMessageHeaderAccessor.getDestination(frame.getHeaders()))
+                        .isEqualTo("/topic/events/" + id + "/seats");
+                assertThat(new String((byte[]) frame.getPayload(), java.nio.charset.StandardCharsets.UTF_8))
+                        .isEqualTo("changed");
+            }
+        } finally {
+            channel.unsubscribe(listener);
+        }
     }
 }

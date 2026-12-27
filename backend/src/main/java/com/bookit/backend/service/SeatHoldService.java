@@ -8,12 +8,14 @@ import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.model.Role;
 import com.bookit.backend.model.User;
+import com.bookit.backend.realtime.SeatChange;
 import com.bookit.backend.repository.EventRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,12 +29,14 @@ public class SeatHoldService {
     private final RedisProperties redisProperties;
     private final SeatMapService seatMaps;
     private final Clock clock;
+    private final ApplicationEventPublisher changes;
 
     public SeatHoldService(
             EventRepository eventRepository,
             SeatHoldStore seatHoldStore,
             RedisProperties redisProperties,
-            SeatMapService seatMaps, Clock clock) {
+            SeatMapService seatMaps, Clock clock, ApplicationEventPublisher changes) {
+        this.changes = changes;
         this.seatMaps = seatMaps;
         this.eventRepository = eventRepository;
         this.seatHoldStore = seatHoldStore;
@@ -72,6 +76,7 @@ public class SeatHoldService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Not enough available seats to hold");
         }
+        changes.publishEvent(new SeatChange(event.getId()));
         return SeatHoldResponse.from(hold);
     }
 
@@ -88,7 +93,9 @@ public class SeatHoldService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Seat hold not found or expired: " + holdId));
         assertCanAccess(hold, currentUser);
-        seatHoldStore.releaseHold(hold.holdId(), hold.eventId());
+        if (seatHoldStore.releaseHold(hold.holdId(), hold.eventId())) {
+            changes.publishEvent(new SeatChange(hold.eventId()));
+        }
     }
 
     private static void assertCanAccess(SeatHoldRecord hold, User currentUser) {

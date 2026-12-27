@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.bookit.backend.dto.CreateSeatHoldRequest;
@@ -189,5 +191,57 @@ class CheckoutIntegrationTest {
         service.webhook("order_123");
         assertThat(service.history(owner).getFirst().state()).isEqualTo("REFUND_REQUIRED");
         assertThat(bookings.count()).isZero();
+    }
+
+    @Test
+    void analyticsRequiresAdminAndValidatesInclusiveDates() throws Exception {
+        String url = "/api/admin/analytics";
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        var staff = users.save(new User("Gate", "staff@example.org", "unused", Role.STAFF));
+        for (User user : List.of(owner, staff)) {
+            mvc.perform(get(url).header("Authorization", "Bearer " + jwt.generateToken(user)))
+                    .andExpect(status().isForbidden());
+        }
+        String auth = "Bearer " + jwt.generateToken(users.save(new User("Admin", "admin@example.org", "unused", Role.ADMIN)));
+        for (String query : List.of("?days=0", "?from=2026-01-01", "?from=2026-01-02&to=2026-01-01",
+                "?from=2025-01-01&to=2026-02-01")) {
+            mvc.perform(get(url + query).header("Authorization", auth)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(url + "?days=1").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.daily").isEmpty())
+                .andExpect(jsonPath("$.shows").isEmpty());
+    }
+
+    @Test
+    void analyticsTracksCurrentPaymentAndBookingStatesWithoutDoubleCounting() throws Exception {
+        var admin = users.save(new User("Admin", "admin@example.org", "unused", Role.ADMIN));
+        String auth = "Bearer " + jwt.generateToken(admin);
+        Long booking = captureBooking();
+        var date = bookings.findById(booking).orElseThrow().getCreatedAt().toLocalDate();
+        String url = "/api/admin/analytics?from=" + date + "&to=" + date;
+        mvc.perform(get(url).header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.daily[0].date").value(date.toString()))
+                .andExpect(jsonPath("$.daily[0].tickets").value(2))
+                .andExpect(jsonPath("$.daily[0].confirmed").value(1))
+                .andExpect(jsonPath("$.daily[0].revenuePaise").value(54720))
+                .andExpect(jsonPath("$.shows[0].sold").value(2))
+                .andExpect(jsonPath("$.shows[0].occupied").value(2))
+                .andExpect(jsonPath("$.shows[0].capacity").value(100))
+                .andExpect(jsonPath("$.payments.CONFIRMED").value(1));
+        mvc.perform(get("/api/admin/analytics?from=2000-01-01&to=2000-01-01").header("Authorization", auth))
+                .andExpect(jsonPath("$.daily").isEmpty()).andExpect(jsonPath("$.shows").isEmpty());
+        mvc.perform(post("/api/bookings/" + booking + "/cancel").header("Authorization", auth))
+                .andExpect(status().isOk());
+        mvc.perform(get(url).header("Authorization", auth))
+                .andExpect(jsonPath("$.daily[0].cancelled").value(1))
+                .andExpect(jsonPath("$.daily[0].revenuePaise").value(0))
+                .andExpect(jsonPath("$.shows").isEmpty())
+                .andExpect(jsonPath("$.payments.REFUND_REQUIRED").value(1))
+                .andExpect(jsonPath("$.payments.CONFIRMED").doesNotExist());
+        provider("refunded", 54720, 54720);
+        service.webhook("order_123");
+        mvc.perform(get(url).header("Authorization", auth))
+                .andExpect(jsonPath("$.payments.REFUNDED").value(1))
+                .andExpect(jsonPath("$.payments.REFUND_REQUIRED").value(0));
     }
 }

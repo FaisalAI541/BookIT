@@ -197,6 +197,10 @@ The web app starts on `http://localhost:3000`.
 
 > **Environment Variables:** Set `JWT_SECRET` (minimum 32 bytes) and optionally `JWT_EXPIRATION_MS` (default `86400000` ms) outside local development. Redis settings default to `REDIS_HOST=localhost`, `REDIS_PORT=6379`, `REDIS_ENABLED=true`, `EVENT_CACHE_TTL=5m`, and `SEAT_HOLD_TTL=5m`. Kafka settings default to `KAFKA_BOOTSTRAP_SERVERS=localhost:9092`, `KAFKA_ENABLED=true`, `KAFKA_BOOKING_EVENTS_TOPIC=bookit.booking.events`, and `KAFKA_CONSUMER_GROUP_ID=bookit-notifications`. CORS defaults to `CORS_ALLOWED_ORIGINS=http://localhost:3000` (comma-separated).
 
+### Live seat availability
+
+Open the same event in two browser sessions to see holds, bookings, releases and cancellations update automatically. The frontend uses STOMP over WebSocket, with Redis Pub/Sub between servers. See [live seat setup and testing](docs/LIVE_SEATS.md).
+
 ### Seat Holds (Authenticated)
 - `POST /api/holds` — Temporarily hold seats in Redis using an atomic Lua script (`409 Conflict` if insufficient unheld seats or past event)
   ```json
@@ -216,6 +220,17 @@ The web app starts on `http://localhost:3000`.
 
 ---
 
+## Admin analytics
+
+Open **Admin → View sales analytics** at `/admin/analytics` with an ADMIN account. Use the date presets or select up to 366 days. Switch the chart between revenue and ticket sales, grouped by day, Monday-based week or calendar month. Press **Refresh** to update the report.
+
+- **Current waitlist demand** ranks up to 10 upcoming shows by buyers still waiting for an offer. Ties favor earlier shows. Refresh updates this snapshot independently of the sales date range. The admin-only endpoint `GET /api/admin/analytics/waitlist` returns show details and counts without buyer or hold identifiers.
+- Revenue sums confirmed checkout totals including fees and tax, after discounts. It excludes cancelled bookings, full refunds, partial refunds and payments awaiting review. Partial refunds have no stored refunded amount. This is a test sales report, not a settlement ledger.
+- Booking counts, sales and attendance use the original booking date and current booking status. A cancellation changes the original day's figures. A group check-in counts every guest.
+- The top ten shows rank by confirmed tickets sold in the selected period. Occupancy uses all confirmed bookings divided by capacity, excluding temporary holds and seeded occupancy.
+- Payment outcomes use the original checkout date and latest recorded outcome per paid order. Free orders, drafts and pending payments are excluded. A successful retry replaces a previous failure.
+- `GET /api/admin/analytics?days=30` accepts a rolling period or inclusive `from` and `to` dates in YYYY-MM-DD format. Dates use the server time zone returned in `zone`. Revenue is in integer paise. Empty dates are filled in by the chart.
+
 ## Demo entry and attendance
 
 Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. Staff can open [the scanner](http://localhost:3000/entry). Admins can select **Check in guests** next to a show in the admin dashboard. See the [entry guide](docs/ENTRY.md) for permissions, database setup and admission rules.
@@ -228,5 +243,7 @@ Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. S
 - [x] Booking flow & PostgreSQL transaction safety
 - [x] Redis caching & temporary seat locks
 - [x] Kafka booking event producer & consumer
+- [x] [Booking emails](docs/EMAIL.md) with payment receipts, single-use QR tickets, cancellation notices and automatic retries
 - [x] Next.js + React + TypeScript frontend
 - [x] Single-use QR passes, staff check-in and attendance counts
+- [x] [Sold-out show waitlist](docs/WAITLIST.md) with FIFO offers, email alerts and timed checkout

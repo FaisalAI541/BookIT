@@ -61,6 +61,7 @@ export interface CreateEventRequest {
 }
 
 export interface SeatMap {
+  nextExpiryInMs?: number | null;
   pricing?: {
     layout: "stage" | "screen" | "concert" | "stadium" | "grounds" | "admission";
     bands: {tier: string; first: number; last: number; stride: number; paise: number}[];

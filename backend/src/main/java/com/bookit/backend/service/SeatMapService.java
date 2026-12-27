@@ -1,10 +1,13 @@
 package com.bookit.backend.service;
 
-import java.util.ArrayList;
+import com.bookit.backend.waitlist.WaitlistEntries;
 import com.bookit.backend.hold.SeatHoldStore;
 import com.bookit.backend.model.Event;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,13 +19,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SeatMapService {
-    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked, SeatPricing pricing) {}
+    public record SeatMap(int totalSeats, int availableThrough, Set<Integer> held, Set<Integer> booked, SeatPricing pricing,
+                          Long nextExpiryInMs) {}
 
     private final EventRepository events;
     private final BookingRepository bookings;
     private final SeatHoldStore holds;
+    private final Clock clock;
+    private final WaitlistEntries waitlist;
 
-    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds) {
+    public SeatMapService(EventRepository events, BookingRepository bookings, SeatHoldStore holds, Clock clock, WaitlistEntries waitlist) {
+        this.waitlist = waitlist;
+        this.clock = clock;
         this.events = events;
         this.bookings = bookings;
         this.holds = holds;
@@ -41,6 +49,7 @@ public class SeatMapService {
                 numbers.stream().anyMatch(n -> n == null || n < 1 || n > event.getTotalSeats())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid seat selection");
         }
+        checkPriority(event, ownHold);
         var map = snapshot(event, ownHold);
         if (numbers.stream().anyMatch(n -> (ownHold == null && n > map.availableThrough()) || map.booked().contains(n) || map.held().contains(n))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Selected seats are no longer available");
@@ -48,14 +57,29 @@ public class SeatMapService {
     }
 
     public List<Integer> assignAvailable(Event event, int count, String ownHold) {
-        var map = snapshot(event, ownHold);
+        checkPriority(event, ownHold);
+        var assigned = available(snapshot(event, ownHold), count);
+        if (assigned.size() != count) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough available seats");
+        }
+        return assigned;
+    }
+
+    private void checkPriority(Event event, String ownHold) {
+        if (ownHold == null && waitlist.existsByEventIdAndHoldIdIsNull(event.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Waitlist has priority");
+        }
+    }
+
+    public List<Integer> availableForWaitlist(Event event, int limit) {
+        return available(snapshot(event, null), limit);
+    }
+
+    private List<Integer> available(SeatMap map, int count) {
         var assigned = new ArrayList<Integer>();
         for (long seat = 1; seat <= map.availableThrough() && assigned.size() < count; seat++) {
             int number = (int) seat;
             if (!map.held().contains(number) && !map.booked().contains(number)) assigned.add(number);
-        }
-        if (assigned.size() != count) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough available seats");
         }
         return assigned;
     }
@@ -64,8 +88,10 @@ public class SeatMapService {
         Set<Integer> booked = new TreeSet<>(bookings.bookedNumbers(event.getId()));
         Set<Integer> held = new TreeSet<>();
         int available = event.getAvailableSeats();
+        Instant nextExpiry = null;
         for (var hold : holds.activeHolds(event.getId())) {
             if (hold.holdId().equals(ownHold)) continue;
+            if (nextExpiry == null || hold.expiresAt().isBefore(nextExpiry)) nextExpiry = hold.expiresAt();
             available -= hold.seats();
             if (hold.seatNumbers() != null) held.addAll(hold.seatNumbers());
         }
@@ -77,6 +103,9 @@ public class SeatMapService {
             if (number > through) break;
             through++;
         }
-        return new SeatMap(event.getTotalSeats(), through, held, booked, SeatPricing.forEvent(event));
+        // Expiry is passive in both hold stores. Clients can re-read at this deadline
+        // without relying on Redis keyspace notifications or synchronized browser clocks.
+        Long delay = nextExpiry == null ? null : Math.max(0L, nextExpiry.toEpochMilli() - clock.millis());
+        return new SeatMap(event.getTotalSeats(), through, held, booked, SeatPricing.forEvent(event), delay);
     }
 }
