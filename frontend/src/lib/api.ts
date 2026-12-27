@@ -201,6 +201,18 @@ export function fetchAnalytics(token: string, query: string, signal: AbortSignal
   return request<import("./analytics").Report>(`/api/admin/analytics?${query}`, {token, signal});
 }
 
+export interface WaitlistDemand {
+  eventId: number;
+  title: string;
+  venue: string;
+  eventDate: string;
+  waiting: number;
+}
+
+export function fetchWaitlistDemand(token: string, signal: AbortSignal) {
+  return request<WaitlistDemand[]>("/api/admin/analytics/waitlist", { token, signal });
+}
+
 export interface WaitlistStatus {
   eventId: number;
   title: string;

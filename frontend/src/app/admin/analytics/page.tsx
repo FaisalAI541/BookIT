@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/components/AuthProvider";
-import { fetchAnalytics } from "@/lib/api";
+import { fetchAnalytics, fetchWaitlistDemand, type WaitlistDemand } from "@/lib/api";
 import { series, totals, type Interval, type Report } from "@/lib/analytics";
 import { formatEventDate, formatPrice } from "@/lib/format";
 
@@ -104,6 +104,40 @@ function Results({report}: {report: Report}) {
   </>;
 }
 
+function DemandPanel({token}: {token: string}) {
+  const [rows, setRows] = useState<WaitlistDemand[]>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const request = new AbortController();
+    fetchWaitlistDemand(token, request.signal).then(data => {
+      if (!request.signal.aborted) setRows(data);
+    }).catch(() => { if (!request.signal.aborted) setFailed(true); });
+    return () => request.abort();
+  }, [token]);
+
+  return <section className={panel} aria-labelledby="demand-title">
+    <h2 id="demand-title" className="text-lg font-bold">Current waitlist demand</h2>
+    <p className={muted}>Top 10 upcoming shows by people still waiting for an offer. Sales date filters don’t apply.</p>
+    {failed ? <p role="alert" className="mt-4">Could not load waitlists. Use Refresh to retry.</p>
+      : !rows ? <p role="status" className="mt-4">Loading waitlists…</p>
+      : !rows.length ? <p className="mt-4">Nobody is waiting for an upcoming show.</p>
+      : <ol className="mt-3 divide-y divide-slate-200 dark:divide-slate-700">
+        {rows.map((show, index) => <li key={show.eventId} className="grid gap-2 py-3 sm:grid-cols-[1fr_12rem] sm:items-center">
+          <div>
+            <Link href={`/events/${show.eventId}`} className="font-bold hover:underline">{index + 1}. {show.title}</Link>
+            <p className={muted}>{show.venue} · {formatEventDate(show.eventDate)}</p>
+          </div>
+          <div className="font-semibold tabular-nums">
+            {show.waiting} waiting
+            <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-700">
+              <div className="h-full rounded-full bg-indigo-500" style={{width: (show.waiting / rows[0].waiting) * 100 + "%"}} />
+            </div>
+          </div>
+        </li>)}
+      </ol>}
+  </section>;
+}
+
 function LoadReport({token, query}: {token: string; query: string}) {
   const [report, setReport] = useState<Report>();
   const [failed, setFailed] = useState(false);
@@ -152,5 +186,6 @@ export default function AnalyticsPage() {
       {error && <p role="alert" className="w-full text-sm text-rose-600">{error}</p>}
     </div>
     <LoadReport key={[user.id,query,revision].join(":")} query={query} token={token} />
+    <DemandPanel key={[user.id,revision].join(":")} token={token} />
   </div>;
 }
