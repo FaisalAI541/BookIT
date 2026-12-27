@@ -53,6 +53,25 @@ interface AnalyticsRepository extends Repository<Booking, Long> {
         """)
     List<Show> leaders(LocalDateTime start, LocalDateTime end);
 
+    interface Demand {
+        long getEventId();
+        String getTitle();
+        String getVenue();
+        LocalDateTime getEventDate();
+        long getWaiting();
+    }
+
+    // An offered ticket has already left the queue, even before the next cleanup pass.
+    @Query("""
+        select e.id as eventId, e.title as title, e.venue as venue, e.eventDate as eventDate,
+               count(w.id) as waiting
+        from WaitlistEntry w join Event e on e.id = w.eventId
+        where w.holdId is null and e.eventDate > :now
+        group by e.id, e.title, e.venue, e.eventDate
+        order by waiting desc, e.eventDate asc, e.id asc limit 10
+        """)
+    List<Demand> demand(LocalDateTime now);
+
     interface Outcome {
         String getState();
         com.bookit.backend.model.BookingStatus getBookingStatus();

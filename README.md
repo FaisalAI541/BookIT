@@ -224,6 +224,7 @@ Open the same event in two browser sessions to see holds, bookings, releases and
 
 Open **Admin → View sales analytics** at `/admin/analytics` with an ADMIN account. Use the date presets or select up to 366 days. Switch the chart between revenue and ticket sales, grouped by day, Monday-based week or calendar month. Press **Refresh** to update the report.
 
+- **Current waitlist demand** ranks up to 10 upcoming shows by buyers still waiting for an offer. Ties favor earlier shows. Refresh updates this snapshot independently of the sales date range. The admin-only endpoint `GET /api/admin/analytics/waitlist` returns show details and counts without buyer or hold identifiers.
 - Revenue sums confirmed checkout totals including fees and tax, after discounts. It excludes cancelled bookings, full refunds, partial refunds and payments awaiting review. Partial refunds have no stored refunded amount. This is a test sales report, not a settlement ledger.
 - Booking counts, sales and attendance use the original booking date and current booking status. A cancellation changes the original day's figures. A group check-in counts every guest.
 - The top ten shows rank by confirmed tickets sold in the selected period. Occupancy uses all confirmed bookings divided by capacity, excluding temporary holds and seeded occupancy.

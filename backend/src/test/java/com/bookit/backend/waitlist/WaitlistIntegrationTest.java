@@ -67,6 +67,40 @@ class WaitlistIntegrationTest {
         booking = bookings.createBooking(new CreateBookingRequest(id, 1), buyer).id();
     }
 
+    @Test
+    void demandIsAdminOnlyAndRanksOnlyUpcomingUnservedQueues() throws Exception {
+        var admin = users.save(new User("Admin", "demand@example.org", "unused", Role.ADMIN));
+        String token = "Bearer " + jwt.generateToken(admin);
+        String path = "/api/admin/analytics/waitlist";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", "Bearer " + jwt.generateToken(first)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).header("Authorization", token)).andExpect(jsonPath("$").isEmpty());
+
+        var earlier = events.save(new Event("Matinee", "", "Hall", LocalDateTime.now().plusDays(1),
+                1, BigDecimal.TEN));
+        var past = events.save(new Event("Yesterday", "", "Hall", LocalDateTime.now().minusDays(1),
+                1, BigDecimal.TEN));
+        entries.save(new WaitlistEntry(earlier.getId(), first.getId()));
+        entries.save(new WaitlistEntry(past.getId(), first.getId()));
+        release();
+        mvc.perform(get(path).header("Authorization", token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].eventId").value(id))
+                .andExpect(jsonPath("$[0].waiting").value(2))
+                .andExpect(jsonPath("$[0].userId").doesNotExist())
+                .andExpect(jsonPath("$[0].holdId").doesNotExist());
+
+        queue.promote(id);
+        mvc.perform(get(path).header("Authorization", token))
+                .andExpect(jsonPath("$[0].title").value("Matinee"))
+                .andExpect(jsonPath("$[1].waiting").value(1));
+        queue.leave(id, second.getId());
+        mvc.perform(get(path).header("Authorization", token))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].eventId").value(earlier.getId()));
+    }
+
     private void release() {
         assertThat(queue.join(id, first.getId()).position()).isOne();
         assertThat(queue.join(id, second.getId()).position()).isEqualTo(2);

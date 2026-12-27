@@ -3,6 +3,7 @@ package com.bookit.backend.payment;
 import com.bookit.backend.model.BookingStatus;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -27,6 +28,12 @@ class AnalyticsController {
 
     record Report(LocalDate from, LocalDate to, String zone, List<AnalyticsRepository.Day> daily,
                   List<AnalyticsRepository.Show> shows, Map<String, Long> payments) {}
+
+    @GetMapping("/api/admin/analytics/waitlist")
+    @Transactional(readOnly = true)
+    public List<AnalyticsRepository.Demand> demand() {
+        return reports.demand(LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault()));
+    }
 
     @GetMapping("/api/admin/analytics")
     @Transactional(readOnly = true)
