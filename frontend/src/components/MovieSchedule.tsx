@@ -1,5 +1,7 @@
 "use client";
 
+import { Recommendations } from "./Recommendations";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -44,6 +46,7 @@ export function MovieSchedule() {
     <Link className="text-sm font-semibold text-rose-600 dark:text-rose-400" href={browse ? "/?" + browse : "/?category=MOVIE"}>← Back to shows</Link>
     {error && <p role="alert">Couldn’t refresh showtimes. <button className="underline" onClick={() => location.reload()}>Try again</button></p>}
     {events ? <Timetable now={now} key={id} events={events} id={id} browse={browse}/> : !error && <p>Loading cinemas…</p>}
+    {events && <Recommendations similarTo={id} browse={browse} />}
   </div>;
 }
 
