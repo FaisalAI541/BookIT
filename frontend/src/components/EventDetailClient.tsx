@@ -1,5 +1,7 @@
 "use client";
 
+import { Recommendations } from "./Recommendations";
+
 import { Waitlist } from "@/components/Waitlist";
 
 import Image from "next/image";
@@ -530,6 +532,9 @@ export function EventDetailClient() {
               <a className="text-sm underline" href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(event.venue)} target="_blank" rel="noreferrer">Directions to {event.venue} ↗</a>
           <button type="button" onClick={loadEvent} className="mt-3 underline">Refresh availability</button>
         </details>}
+      </div>
+      <div className={immersive ? "px-5 py-8" : undefined}>
+        <Recommendations similarTo={event.id} browse={browse ?? ""} />
       </div>
     </div>
   );

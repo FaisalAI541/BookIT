@@ -226,3 +226,17 @@ export const waitlistApi = {
   join: (id: number, token: string) => request<WaitlistStatus>("/api/waitlist/" + id, { method: "POST", token }),
   leave: (id: number, token: string) => request<void>("/api/waitlist/" + id, { method: "DELETE", token }),
 };
+
+export interface RecommendationFeed {
+  picks: { event: EventResponse; bookmark: number }[];
+  personalized: boolean;
+  trending: boolean;
+}
+
+export const discoveryApi = {
+  feed: (token: string | null, signal: AbortSignal, similarTo?: number, trendingOnly = false) =>
+    request<RecommendationFeed>("/api/recommendations" + (similarTo ? "?similarTo=" + similarTo : trendingOnly ? "?trendingOnly=true" : ""),
+      { token, signal }),
+  viewed: (id: number, token: string) =>
+    request<void>("/api/recommendations/views/" + id, { method: "POST", token }),
+};

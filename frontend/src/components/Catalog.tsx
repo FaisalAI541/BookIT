@@ -1,5 +1,7 @@
 "use client";
 
+import { Recommendations } from "./Recommendations";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -368,6 +370,7 @@ export function Catalog({ live }: { live: React.ReactNode }) {
         </section>
       ) : (
         <div className="space-y-8">
+          <Recommendations />
           {groupedByCategory.map(({ category, items }) => (
             <section key={category} className="space-y-3">
               <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
