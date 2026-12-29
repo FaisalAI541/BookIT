@@ -61,6 +61,10 @@ public class SeatHoldService {
         } else {
             seatMaps.validate(event, request.seats(), numbers, null);
         }
+        var pricing = SeatPricing.forEvent(event);
+        if (request.expectedSubtotalPaise() != null && request.expectedSubtotalPaise() != pricing.subtotal(numbers)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ticket prices changed. Review the updated subtotal.");
+        }
         Duration ttl = redisProperties.getSeatHoldTtl();
         Instant expiresAt = clock.instant().plus(ttl);
         SeatHoldRecord hold = new SeatHoldRecord(
@@ -68,7 +72,7 @@ public class SeatHoldService {
                 event.getId(),
                 currentUser.getId(),
                 request.seats(),
-                expiresAt, numbers
+                expiresAt, numbers, pricing
         );
 
         boolean created = seatHoldStore.tryCreateHold(hold, event.getAvailableSeats(), ttl);

@@ -10,7 +10,8 @@ public record SeatHoldResponse(
         Long userId,
         Integer seats,
         Instant expiresAt,
-        List<Integer> seatNumbers
+        List<Integer> seatNumbers,
+        com.bookit.backend.service.SeatPricing pricing
 ) {
     public static SeatHoldResponse from(SeatHoldRecord record) {
         return new SeatHoldResponse(
@@ -18,7 +19,7 @@ public record SeatHoldResponse(
                 record.eventId(),
                 record.userId(),
                 record.seats(),
-                record.expiresAt(), record.seatNumbers()
+                record.expiresAt(), record.seatNumbers(), record.pricing()
         );
     }
 }

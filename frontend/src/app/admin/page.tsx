@@ -2,12 +2,15 @@
 
 import { AttendanceMeter, useAttendance } from "@/components/Attendance";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, eventsApi } from "@/lib/api";
 import { CATEGORY_LIST, CATEGORY_META, getCategoryMeta } from "@/lib/categories";
 import { formatEventDate, formatPrice } from "@/lib/format";
 import type { EventCategory, EventResponse } from "@/lib/types";
+
+const PricingPanel = dynamic(() => import("@/components/PricingPanel"));
 
 export default function AdminPage() {
   const { user, token, loading: authLoading } = useAuth();
@@ -16,6 +19,7 @@ export default function AdminPage() {
   const [events, setEvents] = useState<EventResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [pricingId, setPricingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -366,7 +370,7 @@ export default function AdminPage() {
                   key={event.id}
                   className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/events/${event.id}`}
@@ -388,6 +392,13 @@ export default function AdminPage() {
                     <AttendanceMeter eventId={event.id} data={attendance} />
                     <Link className="mt-2 inline-block text-sm font-semibold text-indigo-600 dark:text-indigo-300"
                       href={`/entry?event=${event.id}`}>Check in guests →</Link>
+                    <button type="button" className="ml-4 mt-2 text-sm font-semibold text-indigo-600 dark:text-indigo-300"
+                      aria-expanded={pricingId === event.id}
+                      onClick={() => setPricingId(pricingId === event.id ? null : event.id)}>
+                      {pricingId === event.id ? "Close pricing" : "Manage pricing"}
+                    </button>
+                    {pricingId === event.id && <PricingPanel id={event.id} token={token}
+                      onSaved={price => setEvents(list => list.map(item => item.id === event.id ? {...item, price} : item))} />}
                   </div>
                   <button
                     type="button"

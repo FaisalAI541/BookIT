@@ -6,6 +6,7 @@ import com.bookit.backend.model.Event;
 import com.bookit.backend.realtime.SeatChange;
 import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.service.SeatMapService;
+import com.bookit.backend.service.SeatPricing;
 import java.time.*;
 import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
@@ -119,7 +120,7 @@ public class WaitlistService {
             if (ttl.toMillis() <= 0) break;
             if (ttl.compareTo(Duration.ofMinutes(10)) > 0) ttl = Duration.ofMinutes(10);
             var hold = new SeatHoldRecord(UUID.randomUUID().toString(), eventId, row.userId,
-                    1, now.plus(ttl), List.of(seats.get(i)));
+                    1, now.plus(ttl), List.of(seats.get(i)), SeatPricing.forEvent(event));
             if (!holds.tryCreateHold(hold, event.getAvailableSeats(), ttl)) break;
             onRollback(() -> holds.releaseHold(hold.holdId(), eventId));
             row.holdId = hold.holdId();

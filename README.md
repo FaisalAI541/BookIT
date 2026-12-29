@@ -248,3 +248,4 @@ Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. S
 - [x] Single-use QR passes, staff check-in and attendance counts
 - [x] [Sold-out show waitlist](docs/WAITLIST.md) with FIFO offers, email alerts and timed checkout
 - [x] [Personalized recommendations](docs/RECOMMENDATIONS.md), weekly ticket trends and similar shows
+- [x] [Demand pricing](docs/PRICING.md) with per-show rules, price history and protected seat holds

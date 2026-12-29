@@ -40,6 +40,24 @@ package com.bookit.backend.model;
         @Column(nullable = false, precision = 10, scale = 2)
         private BigDecimal price;
 
+        @jakarta.persistence.Embedded
+        private DemandRule demandRule;
+
+        public DemandRule getDemandRule() {
+            return demandRule == null ? DemandRule.FIXED : demandRule;
+        }
+
+        public void setDemandRule(DemandRule rule) { demandRule = rule; }
+
+        public int demandPercent() {
+            return getDemandRule().percent(totalSeats, availableSeats);
+        }
+
+        public long currentPricePaise() {
+            return price.multiply(BigDecimal.valueOf(demandPercent()))
+                    .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        }
+
         @org.hibernate.annotations.ColumnDefault("'OTHER'")
         @Column(nullable = false, length = 40)
         private String category = "OTHER";

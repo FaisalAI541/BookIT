@@ -26,7 +26,7 @@ package com.bookit.backend.dto;
                     event.getEventDate(),
                     event.getTotalSeats(),
                     event.getAvailableSeats(),
-                    event.getPrice(),
+                    BigDecimal.valueOf(event.currentPricePaise(), 2),
                     event.getCategory(),
                     event.getCreatedAt(),
                     event.getScreening()

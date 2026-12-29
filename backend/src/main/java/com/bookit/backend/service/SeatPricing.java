@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /** Stable seat IDs match the eight-seat rows and interleaved sections in venue.ts. */
-public record SeatPricing(String layout, List<Band> bands) {
+public record SeatPricing(String layout, List<Band> bands, long basePaise, int demandPercent, boolean dynamic) {
     public record Band(String tier, long paise, int first, int last, int stride) {
         boolean includes(int seat) {
             return seat >= first && seat <= last && (seat - first) % stride == 0;
@@ -31,13 +31,21 @@ public record SeatPricing(String layout, List<Band> bands) {
     }
 
     public static SeatPricing forEvent(Event event) {
+        return bandsFor(event, event.currentPricePaise(), event.demandPercent(), event.getDemandRule().enabled());
+    }
+
+    // Holds created before dynamic pricing used the original, fixed base.
+    public static SeatPricing original(Event event) {
+        return bandsFor(event, event.getPrice().movePointRight(2).longValueExact(), 100, false);
+    }
+
+    private static SeatPricing bandsFor(Event event, long base, int percent, boolean dynamic) {
         String layout = layout(event);
         int capacity = event.getTotalSeats();
-        long base = event.getPrice().movePointRight(2).longValueExact();
         int rows = Math.ceilDiv(capacity, 8);
         if (base == 0 || layout.equals("admission") || capacity < 4 ||
                 (rows < 3 && (layout.equals("screen") || layout.equals("stage")))) {
-            return new SeatPricing(layout, List.of(new Band("Regular", base, 1, capacity, 1)));
+            return new SeatPricing(layout, List.of(new Band("Regular", base, 1, capacity, 1)), base, percent, dynamic);
         }
         long premium = scaled(base, 125);
         long vip = scaled(base, 150);
@@ -48,13 +56,13 @@ public record SeatPricing(String layout, List<Band> bands) {
             return new SeatPricing(layout, List.of(
                     new Band(cinema ? "Regular" : "VIP", cinema ? base : vip, 1, edge, 1),
                     new Band("Premium", premium, edge + 1, middle, 1),
-                    new Band(cinema ? "VIP" : "Regular", cinema ? vip : base, middle + 1, capacity, 1)));
+                    new Band(cinema ? "VIP" : "Regular", cinema ? vip : base, middle + 1, capacity, 1)), base, percent, dynamic);
         }
         boolean stadium = layout.equals("stadium");
         return new SeatPricing(layout, List.of(
                 new Band(stadium ? "Regular" : "VIP", stadium ? base : vip, 1, capacity, 4),
                 new Band("Premium", premium, 2, capacity, 2),
-                new Band(stadium ? "VIP" : "Regular", stadium ? vip : base, 3, capacity, 4)));
+                new Band(stadium ? "VIP" : "Regular", stadium ? vip : base, 3, capacity, 4)), base, percent, dynamic);
     }
 
     private static long scaled(long base, int percent) {
