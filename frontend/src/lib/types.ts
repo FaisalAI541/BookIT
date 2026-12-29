@@ -63,6 +63,9 @@ export interface CreateEventRequest {
 export interface SeatMap {
   nextExpiryInMs?: number | null;
   pricing?: {
+    basePaise?: number;
+    demandPercent?: number;
+    dynamic?: boolean;
     layout: "stage" | "screen" | "concert" | "stadium" | "grounds" | "admission";
     bands: {tier: string; first: number; last: number; stride: number; paise: number}[];
   };
@@ -73,6 +76,7 @@ export interface SeatMap {
 }
 
 export interface SeatHoldResponse {
+  pricing?: SeatMap["pricing"] | null;
   holdId: string;
   eventId: number;
   userId: number;

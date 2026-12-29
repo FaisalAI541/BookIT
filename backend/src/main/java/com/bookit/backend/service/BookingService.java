@@ -14,6 +14,7 @@ import com.bookit.backend.model.Event;
 import com.bookit.backend.model.Role;
 import com.bookit.backend.model.User;
 import com.bookit.backend.realtime.SeatChange;
+import com.bookit.backend.pricing.PriceChange;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.repository.UserRepository;
@@ -124,8 +125,12 @@ public class BookingService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "User account not found"));
 
+        var pricing = validatedHold == null ? SeatPricing.forEvent(event)
+                : validatedHold.pricing() == null ? SeatPricing.original(event) : validatedHold.pricing();
+        BigDecimal totalPrice = BigDecimal.valueOf(pricing.subtotal(numbers), 2);
+        long previous = event.currentPricePaise();
         event.setAvailableSeats(event.getAvailableSeats() - request.seats());
-        BigDecimal totalPrice = BigDecimal.valueOf(SeatPricing.forEvent(event).subtotal(numbers), 2);
+        if (previous != event.currentPricePaise()) changes.publishEvent(PriceChange.of(event, previous, "BOOKING"));
 
         Booking booking = new Booking(user, event, request.seats(), paidTotal == null ? totalPrice : paidTotal);
         booking.getSeatNumbers().addAll(numbers);
@@ -197,8 +202,10 @@ public class BookingService {
             return BookingResponse.from(lockedBooking);
         }
 
+        long previous = event.currentPricePaise();
         event.setAvailableSeats(
                 Math.min(event.getTotalSeats(), event.getAvailableSeats() + lockedBooking.getSeats()));
+        if (previous != event.currentPricePaise()) changes.publishEvent(PriceChange.of(event, previous, "CANCELLATION"));
         lockedBooking.cancel(LocalDateTime.now(clock));
         BookingEventMessage cancelledEvent = BookingEventMessage.from(
                 lockedBooking, BookingEventType.BOOKING_CANCELLED, clock.instant());

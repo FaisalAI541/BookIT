@@ -132,7 +132,7 @@ export const eventsApi = {
 };
 
 export const holdsApi = {
-  create(payload: { eventId: number; seats: number; seatNumbers?: number[] }, token: string) {
+  create(payload: { eventId: number; seats: number; seatNumbers?: number[]; expectedSubtotalPaise?: number }, token: string) {
     return request<SeatHoldResponse>("/api/holds", {
       method: "POST",
       token,
@@ -239,4 +239,35 @@ export const discoveryApi = {
       { token, signal }),
   viewed: (id: number, token: string) =>
     request<void>("/api/recommendations/views/" + id, { method: "POST", token }),
+};
+
+export interface PricingRule {
+  enabled: boolean;
+  over30: number;
+  over60: number;
+  over80: number;
+  over95: number;
+}
+
+export interface PricingReport {
+  rule: PricingRule;
+  originalPaise: number;
+  currentPaise: number;
+  occupied: number;
+  capacity: number;
+  history: {
+    occurredAt: string;
+    reason: string;
+    previousPaise: number;
+    currentPaise: number;
+    occupied: number;
+    percent: number;
+  }[];
+}
+
+export const pricingApi = {
+  get: (id: number, token: string, signal: AbortSignal) =>
+    request<PricingReport>(`/api/admin/events/${id}/pricing`, { token, signal }),
+  save: (id: number, token: string, rule: PricingRule) =>
+    request<PricingReport>(`/api/admin/events/${id}/pricing`, { token, method: "PUT", body: rule }),
 };

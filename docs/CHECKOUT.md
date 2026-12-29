@@ -13,7 +13,7 @@ APP_PAYMENTS_MODE=demo ./mvnw spring-boot:run
 
 In another terminal run `cd frontend && npm ci && npm run dev`. Sign in, select seats and choose **Continue to checkout**. The seat hold keeps its original expiry. Try BOOK10, simulate failure, retry with the same order, download the PDF and check **My Bookings → Tickets & payments**. Demo confirmations write ordinary bookings and consume seats in the configured database. Use disposable inventory. Cancellation releases seats and flags paid orders for refund review.
 
-The illustrative pricing model uses integer paise. BOOK10 discounts ticket value by 10% up to ₹100. Each paid ticket adds ₹20 and 18% sample GST on the fee. Free tickets incur no fee. Treat these values as demo assumptions requiring commercial and tax review. The server freezes the quote when it creates an order.
+The illustrative pricing model uses integer paise. BOOK10 discounts ticket value by 10% up to ₹100. Each paid ticket adds ₹20 and 18% sample GST on the fee. Free tickets incur no fee. Treat these values as demo assumptions requiring commercial and tax review. The server locks [ticket prices](PRICING.md) when the hold starts and freezes the full quote when it creates an order.
 
 ## Razorpay sandbox
 

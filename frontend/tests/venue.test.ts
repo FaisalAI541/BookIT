@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { seatBand, ticketSubtotal, bestGroup, blockInventory, sectionInventory, ticketLabels, venueLayout } from "../src/lib/venue";
+import { seatBand, ticketSubtotal, ticketSubtotalPaise, bestGroup, blockInventory, sectionInventory, ticketLabels, venueLayout } from "../src/lib/venue";
 import { seatPositions } from "../src/lib/bowlGeometry";
 
 test("venue routing respects cinema, stadium, indoor and open-air events", () => {
@@ -60,5 +60,6 @@ test("section prices follow seat IDs across holds and both premium wings", () =>
   const ids = sectionInventory("concert", map).map(zone => zone.numbers[0]);
   assert.deepEqual(ids.map(n => seatBand(map, n)?.tier), ["VIP", "Premium", "Regular", "Premium"]);
   assert.equal(ticketSubtotal(map, ids, 100.01), 500.05);
+  assert.equal(ticketSubtotalPaise(map, ids, 100.01), 50005);
   assert.equal(ticketSubtotal(map, [], 100.01), 0);
 });
