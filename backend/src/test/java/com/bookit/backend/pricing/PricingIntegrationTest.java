@@ -123,6 +123,20 @@ class PricingIntegrationTest {
     }
 
     @Test
+    void disablingDynamicPricingNotifiesInAppEvenWithoutEmail() throws Exception {
+        pricing.configure(id, RULE);
+        bookings.createBooking(new CreateBookingRequest(id, 1), buyer);
+        String auth = "Bearer " + jwt.generateToken(buyer);
+        mvc.perform(put("/api/price-alerts/events/" + id).header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"targetPaise\":50500}"))
+                .andExpect(status().isOk());
+        pricing.configure(id, DemandRule.FIXED);
+        mvc.perform(get("/api/price-alerts").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.emailEnabled").value(false))
+                .andExpect(jsonPath("$.items[0].matchedPaise").value(50000));
+    }
+
+    @Test
     void rollbackAndWaitlistHoldProtection() {
         tx.executeWithoutResult(status -> {
             pricing.configure(id, RULE);

@@ -271,3 +271,15 @@ export const pricingApi = {
   save: (id: number, token: string, rule: PricingRule) =>
     request<PricingReport>(`/api/admin/events/${id}/pricing`, { token, method: "PUT", body: rule }),
 };
+
+export const priceAlertsApi = {
+  mine: (token: string, signal: AbortSignal) =>
+    request<import("./priceAlerts").AlertDashboard>("/api/price-alerts", { token, signal }),
+  watch: (eventId: number, targetPaise: number, token: string) =>
+    request<import("./priceAlerts").PriceAlert>(`/api/price-alerts/events/${eventId}`,
+      { token, method: "PUT", body: { targetPaise } }),
+  read: (id: number, token: string) =>
+    request<void>(`/api/price-alerts/${id}/read`, { token, method: "POST" }),
+  remove: (id: number, token: string) =>
+    request<void>(`/api/price-alerts/${id}`, { token, method: "DELETE" }),
+};
