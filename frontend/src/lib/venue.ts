@@ -141,6 +141,10 @@ export function seatBand(map: SeatMap, id: number) {
   return map.pricing?.bands.find(b => id >= b.first && id <= b.last && (id - b.first) % b.stride === 0);
 }
 
+export function ticketSubtotalPaise(map: SeatMap, ids: number[], base: number) {
+  return ids.reduce((sum, id) => sum + (seatBand(map, id)?.paise ?? Math.round(base * 100)), 0);
+}
+
 export function ticketSubtotal(map: SeatMap, ids: number[], base: number) {
-  return ids.reduce((sum, id) => sum + (seatBand(map, id)?.paise ?? Math.round(base * 100)), 0) / 100;
+  return ticketSubtotalPaise(map, ids, base) / 100;
 }

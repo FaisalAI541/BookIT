@@ -98,7 +98,7 @@ public class CheckoutService {
                     p.numbers = hold.seatNumbers().stream().map(String::valueOf).collect(Collectors.joining(","));
                     p.expiresAt = hold.expiresAt();
                     p.createdAt = clock.instant();
-                    var pricing = SeatPricing.forEvent(event);
+                    var pricing = hold.pricing() == null ? SeatPricing.original(event) : hold.pricing();
                     p.subtotal = pricing.subtotal(hold.seatNumbers());
                     p.breakdown = pricing.breakdown(hold.seatNumbers());
                     p.mode = p.subtotal == 0 ? "free" : gateway.mode;

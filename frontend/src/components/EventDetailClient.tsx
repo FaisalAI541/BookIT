@@ -13,7 +13,7 @@ import { seatReader, watchSeats } from "@/lib/liveSeats";
 import { API_BASE_URL, ApiError, eventsApi, holdsApi } from "@/lib/api";
 import { getCategoryMeta, getEventPosterImage } from "@/lib/categories";
 import { SectionPicker } from "./SectionPicker";
-import { sectionLayout, ticketLabels, venueLayout, ticketSubtotal, seatBand } from "@/lib/venue";
+import { sectionLayout, ticketLabels, venueLayout, ticketSubtotal, ticketSubtotalPaise, seatBand } from "@/lib/venue";
 import { SeatPicker } from "./SeatPicker";
 import { seatLabel, formatCountdown, formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { EventResponse, SeatMap, SeatHoldResponse } from "@/lib/types";
@@ -127,6 +127,9 @@ export function EventDetailClient() {
       next => {
         setMap(previous => previous && previous.totalSeats === next.totalSeats &&
           previous.availableThrough === next.availableThrough &&
+          previous.pricing?.basePaise === next.pricing?.basePaise &&
+          previous.pricing?.dynamic === next.pricing?.dynamic &&
+          previous.pricing?.demandPercent === next.pricing?.demandPercent &&
           previous.held.join() === next.held.join() && previous.booked.join() === next.booked.join()
           ? previous : next);
         setRefreshFailed(false);
@@ -153,7 +156,10 @@ export function EventDetailClient() {
     setLive(false);
     setActionMessage(null);
     try {
-      const createdHold = await holdsApi.create({ eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers }, token);
+      const createdHold = await holdsApi.create({
+        eventId: event.id, seats: selectedSeats, seatNumbers: availableNumbers,
+        expectedSubtotalPaise: map ? ticketSubtotalPaise(map, availableNumbers, event.price) : undefined,
+      }, token);
       setRemainingMs(holdTimeLeft(createdHold.expiresAt));
       setHold(createdHold);
       setNumbers([]);
@@ -169,7 +175,7 @@ export function EventDetailClient() {
     } catch (err) {
       setActionMessage({
         type: "error",
-        text: err instanceof ApiError && err.status === 409 ? "Those tickets just became unavailable. Choose again." : "Could not hold tickets",
+        text: err instanceof ApiError && err.status === 409 ? "Availability or pricing changed. Review the updated selection and subtotal." : "Could not hold tickets",
       });
       await loadEvent();
     } finally {
@@ -236,10 +242,12 @@ export function EventDetailClient() {
       : 0;
   const activeSeatCount = hold ? hold.seats : selectedSeats;
   const selection = hold?.seatNumbers ?? availableNumbers;
-  const totalEstimate = map ? ticketSubtotal(map, selection, event.price) : event.price * activeSeatCount;
+  const quoteMap = map && hold?.pricing ? {...map, pricing: hold.pricing} : map;
+  const basePrice = quoteMap?.pricing?.basePaise == null ? event.price : quoteMap.pricing.basePaise / 100;
+  const totalEstimate = quoteMap ? ticketSubtotal(quoteMap, selection, basePrice) : basePrice * activeSeatCount;
   const layout = map?.pricing?.layout ?? venueLayout(event);
   const picker = map && !past ? {
-    map, signedIn: !!user, selected: selection,
+    map: quoteMap ?? map, signedIn: !!user, selected: selection,
     disabled: !user || !!hold || submitting, onChange: setNumbers,
   } : null;
   const immersive = !!picker && (layout === "stadium" || layout === "concert");
@@ -365,7 +373,7 @@ export function EventDetailClient() {
               Availability could not be updated. <button type="button" onClick={loadEvent} className="font-semibold underline">Refresh now</button>
             </p>}
             {picker && (sectionLayout(layout)
-              ? <SectionPicker {...picker} layout={layout} title={event.title} price={event.price} />
+              ? <SectionPicker {...picker} layout={layout} title={event.title} price={basePrice} />
               : <SeatPicker {...picker} front={layout} />)}
           </div>
           {immersive && hold && <a href="#checkout" className="sticky bottom-2 z-20 mx-auto block w-fit rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg">
@@ -391,9 +399,14 @@ export function EventDetailClient() {
           <div className="flex items-baseline justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
             <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{(map?.pricing?.bands.length ?? 0) > 1 ? "Tickets from" : "Price per ticket"}</span>
             <span className="text-2xl font-bold text-slate-900 dark:text-white">
-              {formatPrice(event.price)}
+              {formatPrice(basePrice)}
             </span>
           </div>
+
+          {hold ? <p className="text-sm font-medium text-indigo-600 dark:text-indigo-300">Ticket prices locked until your hold expires.</p>
+            : map?.pricing?.dynamic && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+              Demand pricing · {map.pricing.demandPercent}% of the original base price. Hold tickets to lock the fare.
+            </p>}
 
           {actionMessage && (
             <div
