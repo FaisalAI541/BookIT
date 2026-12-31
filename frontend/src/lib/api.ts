@@ -266,6 +266,8 @@ export interface PricingReport {
 }
 
 export const pricingApi = {
+  insights: (id: number, signal: AbortSignal) =>
+    request<import("./priceInsights").PriceInsights>(`/api/events/${id}/price-insights`, { signal }),
   get: (id: number, token: string, signal: AbortSignal) =>
     request<PricingReport>(`/api/admin/events/${id}/pricing`, { token, signal }),
   save: (id: number, token: string, rule: PricingRule) =>

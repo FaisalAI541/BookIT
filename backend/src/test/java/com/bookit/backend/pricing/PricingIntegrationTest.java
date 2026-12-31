@@ -156,4 +156,35 @@ class PricingIntegrationTest {
         assertThat(bookings.createBooking(new CreateBookingRequest(id, 1, offer), next).totalPrice())
                 .isEqualByComparingTo("700");
     }
+
+    @Test
+    void publicInsightsIgnoreFlatEditsAndKeepAdminDetailsPrivate() throws Exception {
+        String url = "/api/events/" + id + "/price-insights";
+        mvc.perform(get("/api/events/99999999/price-insights")).andExpect(status().isNotFound());
+        pricing.configure(id, RULE);
+        mvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.points.length()").value(1))
+                .andExpect(jsonPath("$.averagePaise").value(50000))
+                .andExpect(jsonPath("$.suggestedPaise").doesNotExist());
+
+        var sale = bookings.createBooking(new CreateBookingRequest(id, 1), buyer);
+        mvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentPaise").value(55000))
+                .andExpect(jsonPath("$.lowestPaise").value(50000))
+                .andExpect(jsonPath("$.averagePaise").value(52500))
+                .andExpect(jsonPath("$.suggestedPaise").value(50000))
+                .andExpect(jsonPath("$.points[0].paise").value(50000))
+                .andExpect(jsonPath("$.points[0].occurredAt").doesNotExist())
+                .andExpect(jsonPath("$.points[1].occurredAt").isString())
+                .andExpect(jsonPath("$.points[1].occupied").doesNotExist())
+                .andExpect(jsonPath("$.rule").doesNotExist());
+
+        bookings.cancelBooking(sale.id(), buyer);
+        mvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.points.length()").value(3))
+                .andExpect(jsonPath("$.points[1].paise").value(55000))
+                .andExpect(jsonPath("$.points[2].paise").value(50000))
+                .andExpect(jsonPath("$.averagePaise").value(51667))
+                .andExpect(jsonPath("$.suggestedPaise").doesNotExist());
+    }
 }

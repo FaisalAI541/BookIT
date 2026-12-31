@@ -2,7 +2,7 @@
 
 import { Client } from "@stomp/stompjs";
 import Link from "next/link";
-import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { API_BASE_URL, ApiError, priceAlertsApi } from "@/lib/api";
 import { formatPrice } from "@/lib/format";
 import { socketUrl } from "@/lib/liveSeats";
@@ -89,7 +89,10 @@ export function AlertBell() {
   </Link>;
 }
 
-export function PriceWatch({ eventId, currentPaise }: { eventId: number; currentPaise: number }) {
+export function PriceWatch({ eventId, currentPaise, suggestedPaise }: {
+  eventId: number; currentPaise: number; suggestedPaise?: number | null;
+}) {
+  const input = useRef<HTMLInputElement>(null);
   const { token } = useAuth();
   const { data, refresh } = usePriceAlerts();
   const active = data?.items.find(item => item.eventId === eventId && !item.matchedAt);
@@ -127,10 +130,17 @@ export function PriceWatch({ eventId, currentPaise }: { eventId: number; current
       <Link href="/alerts" className="underline">My alerts</Link>
     </div> : <form className="space-y-3" onSubmit={submit}>
       <label className="block font-semibold">Target base price (₹)
-        <input name="amount" inputMode="decimal" required placeholder="Enter amount"
+        <input ref={input} name="amount" inputMode="decimal" required placeholder="Enter amount"
           defaultValue={active ? (active.targetPaise / 100).toFixed(2) : ""}
           className="mt-2 block w-full rounded-lg border border-indigo-300 bg-white p-2 dark:bg-slate-900"/>
       </label>
+      {suggestedPaise != null && <button type="button" disabled={busy} className="font-semibold underline"
+        onClick={() => {
+          if (!input.current) return;
+          input.current.value = (suggestedPaise / 100).toFixed(2);
+          input.current.focus();
+          setError("");
+        }}>Use original fare · {formatPrice(suggestedPaise / 100)}</button>}
       <p>Get one notification {data.emailEnabled ? "in BookIt and by email" : "in BookIt"} when the base price drops to your target or below. Seat upgrades and fees are extra.</p>
       {error && <p role="alert">{error}</p>}
       <div className="flex gap-4">

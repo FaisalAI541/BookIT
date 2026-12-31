@@ -249,4 +249,5 @@ Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. S
 - [x] [Sold-out show waitlist](docs/WAITLIST.md) with FIFO offers, email alerts and timed checkout
 - [x] [Personalized recommendations](docs/RECOMMENDATIONS.md), weekly ticket trends and similar shows
 - [x] [Demand pricing](docs/PRICING.md) with per-show rules, price history and protected seat holds
+- [x] [Buyer price history](docs/PRICING.md#buyer-price-history) with trend, recent low, average and suggested alert target
 - [x] [Price alerts](docs/PRICE_ALERTS.md) with a live notification bell, personal dashboard and optional email

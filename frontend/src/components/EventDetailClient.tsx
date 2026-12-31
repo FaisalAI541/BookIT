@@ -2,7 +2,7 @@
 
 import { Recommendations } from "./Recommendations";
 
-import { PriceWatch } from "./PriceAlerts";
+import PriceHistory from "./PriceHistory";
 import { Waitlist } from "@/components/Waitlist";
 
 import Image from "next/image";
@@ -409,7 +409,7 @@ export function EventDetailClient() {
               Demand pricing · {map.pricing.demandPercent}% of the original base price. Hold tickets to lock the fare.
             </p>}
 
-          {!past && !hold && user && <PriceWatch key={user.id + "-" + event.id} eventId={event.id}
+          {!past && !hold && basePrice > 0 && <PriceHistory key={user?.id + "-" + event.id} eventId={event.id}
             currentPaise={map?.pricing?.basePaise ?? Math.round(event.price * 100)} />}
 
           {actionMessage && (
