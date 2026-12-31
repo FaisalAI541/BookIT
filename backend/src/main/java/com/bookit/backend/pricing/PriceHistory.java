@@ -23,4 +23,10 @@ interface PriceHistoryRepository extends Repository<PriceHistory, Long> {
 
     @Query("select p.change from PriceHistory p where p.change.eventId = :id order by p.id desc limit 50")
     List<PriceChange> latest(Long id);
+
+    @Query("""
+        select p.change from PriceHistory p where p.change.eventId = :id
+        and p.change.previousPaise <> p.change.currentPaise order by p.id desc limit 50
+        """)
+    List<PriceChange> latestMovements(Long id);
 }
