@@ -4,6 +4,7 @@ import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { AlertBell } from "./PriceAlerts";
 import { useAuth } from "./AuthProvider";
 
 const emptySubscribe = () => () => {};
@@ -66,6 +67,7 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-1 whitespace-nowrap sm:gap-3">
+          {activeUser && <AlertBell />}
           <select aria-label="Color theme" className="theme-select" value={hydrated ? theme ?? "system" : "system"} onChange={event => setTheme(event.target.value)}>
             <option value="system">◐ Auto</option><option value="light">☀ Light</option><option value="dark">☾ Dark</option>
           </select>
