@@ -102,6 +102,7 @@ export interface BookingResponse {
 }
 
 export interface Payment {
+  transferred?: boolean;
   holdId: string;
   eventId: number;
   numbers: number[];

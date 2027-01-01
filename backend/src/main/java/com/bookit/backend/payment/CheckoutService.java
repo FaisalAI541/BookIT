@@ -7,6 +7,7 @@ import com.bookit.backend.model.User;
 import com.bookit.backend.repository.*;
 import com.bookit.backend.service.BookingService;
 import com.bookit.backend.service.SeatPricing;
+import com.bookit.backend.transfer.TransferService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,11 +29,12 @@ public class CheckoutService {
     private final SeatHoldStore holds;
     private final RazorpayGateway gateway;
     private final TransactionTemplate tx;
+    private final TransferService transfers;
     private final Clock clock;
 
     CheckoutService(Payments payments, EventRepository events, UserRepository users, BookingRepository tickets,
                     BookingService bookings, SeatHoldStore holds, RazorpayGateway gateway,
-                    TransactionTemplate tx, Clock clock) {
+                    TransactionTemplate tx, Clock clock, TransferService transfers) {
         this.payments = payments;
         this.events = events;
         this.users = users;
@@ -42,16 +44,19 @@ public class CheckoutService {
         this.gateway = gateway;
         this.tx = tx;
         this.clock = clock;
+        this.transfers = transfers;
     }
 
     // All checkout amounts are integer paise. These are illustrative test prices.
     public record Summary(String holdId, Long eventId, List<Integer> numbers, Instant expiresAt, Instant createdAt,
                           String mode, String state, String coupon, String breakdown, long subtotal, long discount, long fee,
-                          long tax, long total, String orderId, String paymentId, Long bookingId, String key) {}
+                          long tax, long total, String orderId, String paymentId, Long bookingId, boolean transferred, String key) {}
 
     private Summary view(Payment p) {
         String state = p.state;
-        if (p.bookingId != null && tickets.findById(p.bookingId).orElseThrow().getStatus() == BookingStatus.CANCELLED
+        var ticket = p.bookingId == null ? null : tickets.findById(p.bookingId).orElseThrow();
+        boolean transferred = ticket != null && !ticket.getUser().getId().equals(p.ownerId);
+        if (ticket != null && ticket.getStatus() == BookingStatus.CANCELLED
                 && !"REFUNDED".equals(state)) {
             state = p.total == 0 ? "CANCELLED" : "REFUND_REQUIRED";
         }
@@ -60,7 +65,7 @@ public class CheckoutService {
         }
         return new Summary(p.holdId, p.eventId, Arrays.stream(p.numbers.split(",")).map(Integer::valueOf).toList(),
                 p.expiresAt, p.createdAt, p.mode, state, p.coupon, p.breakdown, p.subtotal, p.discount, p.fee, p.tax,
-                p.total, p.orderId, p.paymentId, p.bookingId, "razorpay".equals(p.mode) ? gateway.key : null);
+                p.total, p.orderId, p.paymentId, p.bookingId, transferred, "razorpay".equals(p.mode) ? gateway.key : null);
     }
 
     private Payment owned(Payment p, User user) {
@@ -214,7 +219,10 @@ public class CheckoutService {
                 if (attempt.path("amount_refunded").asLong(0) > 0) {
                     if (!"REFUNDED".equals(p.state)) {
                         p.paymentId = id;
-                        if (p.bookingId != null) tickets.findByIdForUpdate(p.bookingId).orElseThrow();
+                        if (p.bookingId != null) {
+                            tickets.findByIdForUpdate(p.bookingId).orElseThrow();
+                            transfers.invalidate(p.bookingId);
+                        }
                         p.state = "PARTIAL_REFUND";
                     }
                     return view(p);

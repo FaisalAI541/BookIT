@@ -245,6 +245,7 @@ Open **My Bookings → Show entry QR** or download a ticket PDF from checkout. S
 - [x] Kafka booking event producer & consumer
 - [x] [Booking emails](docs/EMAIL.md) with payment receipts, single-use QR tickets, cancellation notices and automatic retries
 - [x] Next.js + React + TypeScript frontend
+- [x] [Whole-booking ticket transfers](docs/TRANSFERS.md) with expiring invitations, QR replacement and optional email
 - [x] Single-use QR passes, staff check-in and attendance counts
 - [x] [Sold-out show waitlist](docs/WAITLIST.md) with FIFO offers, email alerts and timed checkout
 - [x] [Personalized recommendations](docs/RECOMMENDATIONS.md), weekly ticket trends and similar shows
