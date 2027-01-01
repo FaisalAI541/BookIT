@@ -108,7 +108,8 @@ function Order({id, token}: {id:string;token:string}) {
         <div className="space-y-2 p-6">
           <p className="text-xs font-bold uppercase tracking-widest opacity-70">{p.numbers.length} {p.numbers.length===1?"ticket":"tickets"}</p>
           <p className="text-lg font-bold">{seats(show,p)}</p>
-          {confirmed && p.bookingId && <EntryPass id={p.bookingId} seats={p.numbers.length} token={token} />}
+          {confirmed && p.transferred && <p>Tickets transferred. Your receipt remains available here.</p>}
+          {confirmed && !p.transferred && p.bookingId && <EntryPass id={p.bookingId} seats={p.numbers.length} token={token} />}
           {p.paymentId && <p className="break-all text-xs opacity-70">Payment reference · {p.paymentId}</p>}
         </div>
       </div>
@@ -137,11 +138,11 @@ function Order({id, token}: {id:string;token:string}) {
         </dl>
         {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>}
         {confirmed && <>
-          <button className={primary} disabled={busy} onClick={()=>run(async()=>{
+          {!p.transferred && <button className={primary} disabled={busy} onClick={()=>run(async()=>{
             const fresh = await paymentsApi.update(token,id,"quote");
             setOrder(fresh);
-            await downloadTicket(show,fresh,token);
-          })}>Download ticket PDF</button>
+            if (!fresh.transferred) await downloadTicket(show,fresh,token);
+          })}>Download ticket PDF</button>}
           <Link className="block text-center font-semibold" href="/bookings">My bookings →</Link>
         </>}
         {expired && <Link className="block underline" href={"/events/"+show.id}>Choose seats again</Link>}

@@ -285,3 +285,11 @@ export const priceAlertsApi = {
   remove: (id: number, token: string) =>
     request<void>(`/api/price-alerts/${id}`, { token, method: "DELETE" }),
 };
+
+export const transfersApi = {
+  list: (token: string) => request<import("./transfers").Transfer[]>("/api/transfers", { token }),
+  invite: (token: string, bookingId: number, email: string) =>
+    request<number>("/api/transfers", { token, method: "POST", body: { bookingId, email } }),
+  decide: (token: string, id: number, action: import("./transfers").TransferAction) =>
+    request<void>(`/api/transfers/${id}/${action}`, { token, method: "POST" }),
+};

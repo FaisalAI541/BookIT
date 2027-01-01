@@ -66,6 +66,8 @@ class BookingMailer {
             var pass = entry.issue(id, booking.getUser());
             if (pass.state() != EntryService.State.VALID) return false;
             code = pass.code();
+            // A delayed purchase receipt must never follow a ticket to another account.
+            if (!booking.getBuyerId().equals(booking.getUser().getId())) return false;
             emails.receipt(id).ifPresent(receipt -> {
                 context.setVariable("breakdown", receipt.getBreakdown());
                 context.setVariable("subtotal", money(receipt.getSubtotal()));

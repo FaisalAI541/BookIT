@@ -4,6 +4,7 @@ import com.bookit.backend.model.Booking;
 import com.bookit.backend.model.BookingStatus;
 import com.bookit.backend.model.User;
 import com.bookit.backend.repository.BookingRepository;
+import com.bookit.backend.transfer.TransferService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -24,11 +25,13 @@ public class EntryService {
     }
 
     private final BookingRepository bookings;
+    private final TransferService transfers;
     private final Clock clock;
 
-    public EntryService(BookingRepository bookings, Clock clock) {
+    public EntryService(BookingRepository bookings, Clock clock, TransferService transfers) {
         this.bookings = bookings;
         this.clock = clock;
+        this.transfers = transfers;
     }
 
     @Transactional
@@ -50,6 +53,7 @@ public class EntryService {
             return new Result(state, booking.getId(), 0, booking.getCheckedInAt());
         }
         if (state != State.VALID) return Result.denied(state);
+        transfers.invalidate(booking.getId());
         booking.checkIn(clock.instant(), staff.getId());
         return new Result(State.ADMITTED, booking.getId(), booking.getSeats(), booking.getCheckedInAt());
     }
