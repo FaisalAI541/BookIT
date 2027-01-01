@@ -54,6 +54,21 @@ public class Booking {
 
     @Column(unique = true)
     private UUID entryCode;
+    private Long originalBuyerId;
+
+    public Long getBuyerId() {
+        return originalBuyerId == null ? user.getId() : originalBuyerId;
+    }
+
+    public void transferTo(User recipient) {
+        if (status != BookingStatus.CONFIRMED || checkedInAt != null) {
+            throw new IllegalStateException("Only unused confirmed tickets can transfer");
+        }
+        originalBuyerId = getBuyerId();
+        user = recipient;
+        entryCode = UUID.randomUUID();
+    }
+
     private Instant checkedInAt;
     private Long checkedInBy;
 

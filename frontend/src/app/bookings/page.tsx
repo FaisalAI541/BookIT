@@ -1,5 +1,6 @@
 "use client";
 
+import { SendTickets, TicketTransfers } from "@/components/TicketTransfers";
 import { Waitlist } from "@/components/Waitlist";
 
 import { EntryPass } from "@/components/EntryPass";
@@ -8,11 +9,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { ApiError, bookingsApi, eventsApi } from "@/lib/api";
 import { ticketLabels, venueLayout } from "@/lib/venue";
-import { formatEventDate, formatPrice } from "@/lib/format";
+import { formatEventDate, formatPrice, isPastDate } from "@/lib/format";
 import type { BookingResponse } from "@/lib/types";
 
 export default function BookingsPage() {
   const { user, token, loading: authLoading } = useAuth();
+  const [revision, setRevision] = useState(0);
+  const [pending, setPending] = useState<number[]>([]);
   const [layouts, setLayouts] = useState(new Map<number, {layout: ReturnType<typeof venueLayout>; capacity: number; screen?: string}>());
   const [bookings, setBookings] = useState<BookingResponse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -23,6 +26,7 @@ export default function BookingsPage() {
     if (!token) {
       return;
     }
+    setRevision(r => r + 1);
     setLoading(true);
     setError(null);
     try {
@@ -75,6 +79,7 @@ export default function BookingsPage() {
     setError(null);
     try {
       const updated = await bookingsApi.cancel(bookingId, token);
+      setRevision(r => r + 1);
       setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     } catch (err) {
       setError(err instanceof ApiError && err.status === 409 ? "Already checked in. Refresh your bookings." :
@@ -136,6 +141,7 @@ export default function BookingsPage() {
         </button>
       </div>
 
+      <TicketTransfers key={user.id} token={token} refresh={loadBookings} revision={revision} onPending={setPending} />
       <Waitlist key={user.id} token={token} />
 
       {error && (
@@ -173,7 +179,7 @@ export default function BookingsPage() {
               key={booking.id}
               className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -209,7 +215,12 @@ export default function BookingsPage() {
                 {booking.checkedInAt ? (
                   <p className="text-sm font-semibold">Checked in {formatEventDate(booking.checkedInAt)}</p>
                 ) : booking.status === "CONFIRMED" && (
-                  <EntryPass id={booking.id} seats={booking.seats} token={token} />
+                  <>
+                    <EntryPass id={booking.id} seats={booking.seats} token={token} />
+                    {!isPastDate(booking.eventDate) && (pending.includes(booking.id)
+                      ? <p className="text-sm font-semibold">Transfer pending · Manage above</p>
+                      : <SendTickets bookingId={booking.id} token={token} refresh={loadBookings} />)}
+                  </>
                 )}
               </div>
 

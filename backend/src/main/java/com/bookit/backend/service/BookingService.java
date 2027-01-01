@@ -18,6 +18,7 @@ import com.bookit.backend.pricing.PriceChange;
 import com.bookit.backend.repository.BookingRepository;
 import com.bookit.backend.repository.EventRepository;
 import com.bookit.backend.repository.UserRepository;
+import com.bookit.backend.transfer.TransferService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -40,6 +41,7 @@ public class BookingService {
     private final EventCache eventCache;
     private final BookingEventPublisher bookingEventPublisher;
     private final SeatMapService seatMaps;
+    private final TransferService transfers;
     private final Clock clock;
     private final ApplicationEventPublisher changes;
 
@@ -50,7 +52,7 @@ public class BookingService {
             SeatHoldStore seatHoldStore,
             EventCache eventCache,
             BookingEventPublisher bookingEventPublisher,
-            SeatMapService seatMaps, Clock clock, ApplicationEventPublisher changes) {
+            SeatMapService seatMaps, Clock clock, ApplicationEventPublisher changes, TransferService transfers) {
         this.changes = changes;
         this.seatMaps = seatMaps;
         this.bookingRepository = bookingRepository;
@@ -60,6 +62,7 @@ public class BookingService {
         this.eventCache = eventCache;
         this.bookingEventPublisher = bookingEventPublisher;
         this.clock = clock;
+        this.transfers = transfers;
     }
 
     @Transactional
@@ -192,7 +195,12 @@ public class BookingService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Booking not found with id: " + bookingId));
 
-        assertCanAccess(lockedBooking, currentUser);
+        if (providerRefund) {
+            if (!lockedBooking.getBuyerId().equals(currentUser.getId()))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        } else {
+            assertCanAccess(lockedBooking, currentUser);
+        }
         if (lockedBooking.getCheckedInAt() != null) {
             // A provider refund must still be recorded, but used seats cannot be resold.
             if (providerRefund) return BookingResponse.from(lockedBooking);
@@ -206,6 +214,7 @@ public class BookingService {
         event.setAvailableSeats(
                 Math.min(event.getTotalSeats(), event.getAvailableSeats() + lockedBooking.getSeats()));
         if (previous != event.currentPricePaise()) changes.publishEvent(PriceChange.of(event, previous, "CANCELLATION"));
+        transfers.invalidate(bookingId);
         lockedBooking.cancel(LocalDateTime.now(clock));
         BookingEventMessage cancelledEvent = BookingEventMessage.from(
                 lockedBooking, BookingEventType.BOOKING_CANCELLED, clock.instant());
