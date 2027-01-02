@@ -14,6 +14,7 @@ import jakarta.mail.internet.MimeMessage;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -21,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -90,10 +93,31 @@ class BookingEmailIntegrationTest {
         var related = (Multipart) root.getBodyPart(0).getContent();
         assertThat(related.getBodyPart(0).getContent().toString())
                 .contains("Orbit &amp; &lt;Moon&gt;", "₹500.00", "₹50.00", "₹10.00", "₹1.80", "₹461.80", "demo_ref");
+        assertEntryQr(related, code);
+    }
+
+    // These synthetic UUIDs triggered false finder patterns in ZXing's camera detector.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "329e145d-76a2-437b-b553-d7e6585752e0",
+        "c1fc6e31-b613-459d-a79f-5525fd8e6fc8",
+        "16f446e1-b468-4416-a1f5-60b9a5fabef3"
+    })
+    void inlineQrPreservesPassAcrossPatterns(UUID code) throws Exception {
+        Long id = book();
+        jdbc.update("update bookings set entry_code = ? where id = ?", code, id);
+        worker.drain();
+        var root = (Multipart) sent().getContent();
+        assertEntryQr((Multipart) root.getBodyPart(0).getContent(), code);
+    }
+
+    private static void assertEntryQr(Multipart related, UUID code) throws Exception {
         var image = ImageIO.read(related.getBodyPart(1).getInputStream());
         int w = image.getWidth(), h = image.getHeight();
         var pixels = new RGBLuminanceSource(w, h, image.getRGB(0, 0, w, h, null, 0, w));
-        var decoded = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(pixels)));
+        // The attachment is a single, axis-aligned PNG. Skip camera scene detection.
+        var decoded = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(pixels)),
+                Map.of(DecodeHintType.PURE_BARCODE, true));
         assertThat(decoded.getText()).isEqualTo("bookit:entry:1:" + code);
     }
 
